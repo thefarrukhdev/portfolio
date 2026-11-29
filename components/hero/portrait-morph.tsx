@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { Renderer, Program, Mesh, Triangle, Transform, Texture } from "ogl";
+import NextImage from "next/image";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Mesh, Program, Renderer, Texture, Transform, Triangle } from "ogl";
 
 export type PortraitMorphProps = {
   srcA: string;
-  srcB: string;
+  srcB?: string;
   alt: string;
   className?: string;
 };
@@ -73,7 +73,6 @@ float fbm(vec2 p) {
 
 void main() {
   vec2 uv = vUv;
-  vec2 baseUv = coverUv(uv);
 
   float p = uProgress;
   float bell = 4.0 * p * (1.0 - p);
@@ -99,11 +98,10 @@ void main() {
   float edgeBand = 1.0 - smoothstep(0.0, edgeWidth * 1.6, abs(field - remapped));
   float pushAmount = ripple * edgeBand * 0.025 * bell;
   vec2 pushUv = uv + perp * pushAmount;
-  vec2 baseUvA = coverUv(pushUv);
-  vec2 baseUvB = coverUv(pushUv);
+  vec2 sampleUv = coverUv(pushUv);
 
-  vec4 texA = texture2D(uTexA, baseUvA);
-  vec4 texB = texture2D(uTexB, baseUvB);
+  vec4 texA = texture2D(uTexA, sampleUv);
+  vec4 texB = texture2D(uTexB, sampleUv);
 
   vec4 color = mix(texA, texB, mask);
 
@@ -114,19 +112,34 @@ void main() {
 }
 `;
 
+function computeEdgeDirection(x: number, y: number): [number, number] {
+  const dxLeft = x;
+  const dxRight = 1 - x;
+  const dyBottom = y;
+  const dyTop = 1 - y;
+  const minDist = Math.min(dxLeft, dxRight, dyBottom, dyTop);
+  if (minDist === dxLeft) return [1, 0];
+  if (minDist === dxRight) return [-1, 0];
+  if (minDist === dyBottom) return [0, 1];
+  return [0, -1];
+}
+
 export function PortraitMorph({
   srcA,
   srcB,
   alt,
   className,
 }: PortraitMorphProps): ReactNode {
+  const resolvedSrcB = srcB ?? srcA;
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [ready, setReady] = useState(false);
   const hoverRef = useRef(false);
   const progressRef = useRef(0);
   const originRef = useRef<[number, number]>([0.5, 0.5]);
   const directionRef = useRef<[number, number]>([1, 0]);
-  const lastPointerRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const lastPointerRef = useRef<{ x: number; y: number; t: number } | null>(
+    null
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -139,6 +152,7 @@ export function PortraitMorph({
     });
     const gl = renderer.gl;
     const canvas = gl.canvas as HTMLCanvasElement;
+    canvas.setAttribute("aria-hidden", "true");
     canvas.style.width = "100%";
     canvas.style.height = "100%";
     canvas.style.display = "block";
@@ -149,21 +163,10 @@ export function PortraitMorph({
     const texA = new Texture(gl, { generateMipmaps: false });
     const texB = new Texture(gl, { generateMipmaps: false });
 
-    const imageSize: [number, number] = [1, 1];
-
-    const loadImage = (src: string, target: Texture): Promise<void> =>
-      new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          target.image = img;
-          imageSize[0] = img.naturalWidth;
-          imageSize[1] = img.naturalHeight;
-          resolve();
-        };
-        img.onerror = reject;
-        img.src = src;
-      });
+    const imageSizes: Record<"a" | "b", [number, number]> = {
+      a: [1, 1],
+      b: [1, 1],
+    };
 
     const geometry = new Triangle(gl);
     const program = new Program(gl, {
@@ -175,7 +178,7 @@ export function PortraitMorph({
         uProgress: { value: 0 },
         uTime: { value: 0 },
         uResolution: { value: [1, 1] as [number, number] },
-        uImageSize: { value: imageSize },
+        uImageSize: { value: imageSizes.a },
         uOrigin: { value: [0.5, 0.5] as [number, number] },
         uDirection: { value: [1, 0] as [number, number] },
       },
@@ -184,28 +187,63 @@ export function PortraitMorph({
     const mesh = new Mesh(gl, { geometry, program });
     mesh.setParent(scene);
 
-    const resize = () => {
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      renderer.setSize(w, h);
-      canvas.style.width = "100%";
-      canvas.style.height = "100%";
-      program.uniforms.uResolution.value = [
-        w * renderer.dpr,
-        h * renderer.dpr,
-      ];
-    };
-    const ro = new ResizeObserver(resize);
-    ro.observe(container);
-    resize();
-
     let raf = 0;
     let last = performance.now();
     let time = 0;
     let running = true;
+    let cancelled = false;
+    let imagesLoaded = false;
+    let hasSize = false;
+    let visible = true;
 
-    const tick = () => {
-      if (!running) return;
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let prefersReducedMotion = motionQuery?.matches ?? false;
+
+    const renderFrame = (): void => {
+      if (!running || !imagesLoaded || !hasSize) return;
+      program.uniforms.uTime.value = time;
+      program.uniforms.uProgress.value = progressRef.current;
+      program.uniforms.uOrigin.value = originRef.current;
+      program.uniforms.uDirection.value = directionRef.current;
+      program.uniforms.uImageSize.value = imageSizes.a;
+      renderer.render({ scene });
+    };
+
+    const pause = (): void => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const shouldAnimate = (): boolean => {
+      if (
+        !running ||
+        !imagesLoaded ||
+        !visible ||
+        document.hidden ||
+        prefersReducedMotion
+      ) {
+        return false;
+      }
+      const target = hoverRef.current ? 1 : 0;
+      return (
+        hoverRef.current || Math.abs(progressRef.current - target) >= 0.001
+      );
+    };
+
+    const tick = (): void => {
+      raf = 0;
+      if (
+        !running ||
+        !imagesLoaded ||
+        !visible ||
+        document.hidden ||
+        prefersReducedMotion
+      ) {
+        return;
+      }
+
       const now = performance.now();
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
@@ -216,72 +254,185 @@ export function PortraitMorph({
       const k = 1 - Math.exp(-stiffness * dt);
       progressRef.current += (target - progressRef.current) * k;
 
-      program.uniforms.uTime.value = time;
-      program.uniforms.uProgress.value = progressRef.current;
-      program.uniforms.uOrigin.value = originRef.current;
-      program.uniforms.uDirection.value = directionRef.current;
-      program.uniforms.uImageSize.value = imageSize;
+      const idle =
+        Math.abs(progressRef.current - target) < 0.001 && !hoverRef.current;
+      if (idle) {
+        progressRef.current = target;
+      }
 
-      renderer.render({ scene });
+      renderFrame();
+
+      if (!idle && visible && !document.hidden && !prefersReducedMotion) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    const wake = (): void => {
+      if (raf || !shouldAnimate()) return;
+      last = performance.now();
       raf = requestAnimationFrame(tick);
     };
 
-    Promise.all([loadImage(srcA, texA), loadImage(srcB, texB)])
-      .then(() => {
-        setReady(true);
-        last = performance.now();
-        tick();
-      })
-      .catch(() => {
-        setReady(false);
+    const resize = (): void => {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      if (w === 0 || h === 0) {
+        hasSize = false;
+        return;
+      }
+      hasSize = true;
+      renderer.setSize(w, h);
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+      program.uniforms.uResolution.value = [w * renderer.dpr, h * renderer.dpr];
+      if (imagesLoaded) {
+        renderFrame();
+        wake();
+      }
+    };
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(container);
+    resize();
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          visible = entry.isIntersecting;
+        }
+        if (!visible) {
+          pause();
+          return;
+        }
+        if (imagesLoaded && hasSize) {
+          renderFrame();
+          wake();
+        }
+      },
+      { rootMargin: "100px" }
+    );
+    io.observe(container);
+
+    const onVisibilityChange = (): void => {
+      if (document.hidden) {
+        pause();
+      } else if (imagesLoaded && hasSize) {
+        renderFrame();
+        wake();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const onMotionChange = (event: MediaQueryListEvent): void => {
+      prefersReducedMotion = event.matches;
+      if (prefersReducedMotion) {
+        pause();
+        progressRef.current = hoverRef.current ? 1 : 0;
+        renderFrame();
+      } else {
+        wake();
+      }
+    };
+    motionQuery?.addEventListener("change", onMotionChange);
+
+    const loadImage = (
+      src: string,
+      target: Texture
+    ): Promise<[number, number]> =>
+      new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          if (cancelled) {
+            resolve([1, 1]);
+            return;
+          }
+          target.image = img;
+          resolve([img.naturalWidth || 1, img.naturalHeight || 1]);
+        };
+        img.onerror = (err) => {
+          if (!cancelled) reject(err);
+        };
+        img.src = src;
       });
 
-    const computeEdgeDirection = (x: number, y: number): [number, number] => {
-      const dxLeft = x;
-      const dxRight = 1 - x;
-      const dyBottom = y;
-      const dyTop = 1 - y;
-      const minDist = Math.min(dxLeft, dxRight, dyBottom, dyTop);
-      if (minDist === dxLeft) return [1, 0];
-      if (minDist === dxRight) return [-1, 0];
-      if (minDist === dyBottom) return [0, 1];
-      return [0, -1];
+    Promise.all([loadImage(srcA, texA), loadImage(resolvedSrcB, texB)])
+      .then(([sizeA, sizeB]) => {
+        if (cancelled) return;
+        imageSizes.a = sizeA;
+        imageSizes.b = sizeB;
+        imagesLoaded = true;
+        setReady(true);
+        renderFrame();
+        wake();
+      })
+      .catch(() => {
+        if (!cancelled) setReady(false);
+      });
+
+    const getNormalizedPointer = (e: PointerEvent): [number, number] | null => {
+      const rect = container.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return null;
+      return [
+        (e.clientX - rect.left) / rect.width,
+        1 - (e.clientY - rect.top) / rect.height,
+      ];
     };
 
-    const onPointerEnter = (e: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = 1 - (e.clientY - rect.top) / rect.height;
-      originRef.current = [x, y];
-      directionRef.current = computeEdgeDirection(x, y);
-      lastPointerRef.current = { x, y, t: performance.now() };
+    const onPointerEnter = (e: PointerEvent): void => {
+      const pos = getNormalizedPointer(e);
+      if (pos) {
+        const [x, y] = pos;
+        originRef.current = [x, y];
+        directionRef.current = computeEdgeDirection(x, y);
+        lastPointerRef.current = { x, y, t: performance.now() };
+      }
       hoverRef.current = true;
+      if (prefersReducedMotion) {
+        progressRef.current = 1;
+        renderFrame();
+      } else {
+        wake();
+      }
     };
-    const onPointerLeave = (e: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = 1 - (e.clientY - rect.top) / rect.height;
-      originRef.current = [x, y];
-      directionRef.current = computeEdgeDirection(x, y).map((v) => -v) as [
-        number,
-        number,
-      ];
+
+    const onPointerLeave = (e: PointerEvent): void => {
+      const pos = getNormalizedPointer(e);
+      if (pos) {
+        const [x, y] = pos;
+        originRef.current = [x, y];
+        const [dx, dy] = computeEdgeDirection(x, y);
+        directionRef.current = [-dx, -dy];
+      }
       hoverRef.current = false;
+      if (prefersReducedMotion) {
+        progressRef.current = 0;
+        renderFrame();
+      } else {
+        wake();
+      }
     };
-    const onPointerMove = (e: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = 1 - (e.clientY - rect.top) / rect.height;
-      const last = lastPointerRef.current;
-      if (last && performance.now() - last.t < 80 && progressRef.current < 0.15) {
-        const vx = x - last.x;
-        const vy = y - last.y;
+
+    const onPointerMove = (e: PointerEvent): void => {
+      if (prefersReducedMotion) return;
+      const pos = getNormalizedPointer(e);
+      if (!pos) return;
+      const [x, y] = pos;
+      const lastPointer = lastPointerRef.current;
+      const now = performance.now();
+      if (
+        lastPointer &&
+        now - lastPointer.t < 80 &&
+        progressRef.current < 0.15
+      ) {
+        const vx = x - lastPointer.x;
+        const vy = y - lastPointer.y;
         const mag = Math.hypot(vx, vy);
         if (mag > 0.01) {
           directionRef.current = [vx / mag, vy / mag];
         }
       }
-      lastPointerRef.current = { x, y, t: performance.now() };
+      lastPointerRef.current = { x, y, t: now };
     };
 
     container.addEventListener("pointerenter", onPointerEnter);
@@ -290,31 +441,45 @@ export function PortraitMorph({
 
     return () => {
       running = false;
-      cancelAnimationFrame(raf);
+      cancelled = true;
+      pause();
       ro.disconnect();
+      io.disconnect();
+      motionQuery?.removeEventListener("change", onMotionChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       container.removeEventListener("pointerenter", onPointerEnter);
       container.removeEventListener("pointerleave", onPointerLeave);
       container.removeEventListener("pointermove", onPointerMove);
-      const ext = gl.getExtension("WEBGL_lose_context");
-      if (ext) ext.loseContext();
+      program.remove();
+      geometry.remove();
+      if (texA.texture) gl.deleteTexture(texA.texture);
+      if (texB.texture) gl.deleteTexture(texB.texture);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
       if (canvas.parentNode === container) container.removeChild(canvas);
     };
-  }, [srcA, srcB]);
+  }, [srcA, resolvedSrcB]);
 
   return (
     <div
       ref={containerRef}
-      role="img"
-      aria-label={alt}
+      role={ready ? "img" : undefined}
+      aria-label={ready ? alt : undefined}
       className={className}
-      style={{ position: "relative", width: "100%", height: "100%", filter: "grayscale(100%)" }}
+      style={{
+        position: "relative",
+        width: "100%",
+        height: "100%",
+        filter: "grayscale(100%)",
+      }}
     >
       {!ready ? (
-        <img
+        <NextImage
           src={srcA}
           alt={alt}
+          fill
+          sizes="(min-width: 768px) 420px, 100vw"
           draggable={false}
-          className="absolute inset-0 h-full w-full select-none object-cover"
+          className="z-10 object-cover select-none"
         />
       ) : null}
     </div>

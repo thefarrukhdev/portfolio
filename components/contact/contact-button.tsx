@@ -2,20 +2,18 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Mail, MessageSquare } from "lucide-react";
-import { useTheme } from "next-themes";
-import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
 import { useContact } from "./contact-context";
 import { StarBorder } from "@/components/ui/star-border";
-
-const EASE = [0.22, 1, 0.36, 1] as const;
+import { useIsDarkTheme } from "@/components/ui/use-is-mounted";
+import { EASE } from "@/lib/motion";
 
 export function ContactButton(): ReactNode {
   const [open, setOpen] = useState(false);
-  const closeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { openContact } = useContact();
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  const isDark = useIsDarkTheme();
 
   const handleMouseEnter = () => {
     if (closeTimeoutRef.current) {
@@ -30,6 +28,7 @@ export function ContactButton(): ReactNode {
       clearTimeout(closeTimeoutRef.current);
     }
     closeTimeoutRef.current = setTimeout(() => {
+      closeTimeoutRef.current = null;
       setOpen(false);
     }, 200);
   };
@@ -38,6 +37,7 @@ export function ContactButton(): ReactNode {
     return () => {
       if (closeTimeoutRef.current) {
         clearTimeout(closeTimeoutRef.current);
+        closeTimeoutRef.current = null;
       }
     };
   }, []);
@@ -49,7 +49,10 @@ export function ContactButton(): ReactNode {
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       onFocus={() => {
-        if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
+        if (closeTimeoutRef.current) {
+          clearTimeout(closeTimeoutRef.current);
+          closeTimeoutRef.current = null;
+        }
         setOpen(true);
       }}
       onBlur={() => setOpen(false)}
@@ -65,10 +68,7 @@ export function ContactButton(): ReactNode {
       clickPulse={true}
       color={isDark ? "#ffffff" : "#0a0a0a"}
       trailColor={isDark ? "rgba(255, 255, 255, 0.7)" : "rgba(10, 10, 10, 0.7)"}
-      backgroundColor={isDark ? "#09090b" : "#ffffff"}
-      borderColor={isDark ? "rgba(255, 255, 255, 0.12)" : "rgba(10, 10, 10, 0.1)"}
-      textColor={isDark ? "#fafafa" : "#09090b"}
-      className="focus-ring relative inline-flex h-11 items-center justify-center px-4 sm:px-5 text-sm font-medium select-none shadow-sm transition-opacity hover:opacity-95"
+      className="focus-ring relative inline-flex h-11 items-center justify-center px-4 text-sm font-medium shadow-sm transition-opacity select-none [--star-border-surface:#ffffff] [--star-border-text:#09090b] [--star-border-track:rgba(10,10,10,0.1)] hover:opacity-95 sm:px-5 dark:[--star-border-surface:#09090b] dark:[--star-border-text:#fafafa] dark:[--star-border-track:rgba(255,255,255,0.12)]"
     >
       <motion.span
         layout="position"

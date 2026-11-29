@@ -129,9 +129,11 @@ function readBgColor(el: HTMLElement): [number, number, number] {
 export function ShaderFlow(props: ShaderFlowProps): ReactNode {
   const ref = useRef<HTMLDivElement | null>(null);
   const pr = useRef(props);
+  const syncRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     pr.current = props;
+    syncRef.current?.();
   });
 
   useEffect(() => {
@@ -148,7 +150,20 @@ export function ShaderFlow(props: ShaderFlowProps): ReactNode {
     gl.canvas.style.width = "100%";
     gl.canvas.style.height = "100%";
     gl.canvas.style.display = "block";
-    el.appendChild(gl.canvas);
+
+    const uR: [number, number] = [1, 1];
+    const uV: [number, number] = [...D.flowSpeed];
+    const uColorLow: [number, number, number] = [...D.colorLowA];
+    const uColorHigh: [number, number, number] = [...D.colorHighA];
+    const uBgColor: [number, number, number] = readBgColor(
+      document.documentElement
+    );
+    const uFadeShape: [number, number, number, number] = [
+      D.fadeCx,
+      D.fadeCy,
+      D.fadeRx,
+      D.fadeRy,
+    ];
 
     const geo = new Triangle(gl);
     const p = new Program(gl, {
@@ -156,20 +171,18 @@ export function ShaderFlow(props: ShaderFlowProps): ReactNode {
       fragment: FS,
       uniforms: {
         uT: { value: 0 },
-        uR: { value: [1, 1] },
-        uV: { value: [...D.flowSpeed] },
+        uR: { value: uR },
+        uV: { value: uV },
         uS: { value: D.scale },
         uTw: { value: 50 },
         uDe: { value: 200 },
         uMs: { value: 2.5 },
         uB: { value: D.brightness },
         uIt: { value: D.iterations },
-        uColorLow: { value: [...D.colorLowA] },
-        uColorHigh: { value: [...D.colorHighA] },
-        uBgColor: { value: readBgColor(document.documentElement) },
-        uFadeShape: {
-          value: [D.fadeCx, D.fadeCy, D.fadeRx, D.fadeRy],
-        },
+        uColorLow: { value: uColorLow },
+        uColorHigh: { value: uColorHigh },
+        uBgColor: { value: uBgColor },
+        uFadeShape: { value: uFadeShape },
       },
     });
 
@@ -178,84 +191,258 @@ export function ShaderFlow(props: ShaderFlowProps): ReactNode {
         v: gl.getShaderInfoLog(p.vertexShader),
         f: gl.getShaderInfoLog(p.fragmentShader),
       });
+      p.remove();
+      geo.remove();
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
       return;
     }
+
+    el.appendChild(gl.canvas);
 
     const mesh = new Mesh(gl, { geometry: geo, program: p });
     const scene = new Transform();
     mesh.setParent(scene);
 
+    let alive = true;
+    let raf = 0;
+    let hasSize = false;
+    let visible = document.visibilityState === "visible";
+    let onScreen = true;
+    const motionQuery = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    let prefersReducedMotion = motionQuery?.matches ?? false;
+    const t0 = performance.now();
+
+    const lastSynced = {
+      vx: NaN,
+      vy: NaN,
+      scale: NaN,
+      brightness: NaN,
+      iterations: NaN,
+      low0: NaN,
+      low1: NaN,
+      low2: NaN,
+      high0: NaN,
+      high1: NaN,
+      high2: NaN,
+      fadeCx: NaN,
+      fadeCy: NaN,
+      fadeRx: NaN,
+      fadeRy: NaN,
+    };
+
+    const sync = (): boolean => {
+      const c = pr.current;
+      const flowSpeed = c.flowSpeed ?? D.flowSpeed;
+      const vx = flowSpeed[0];
+      const vy = flowSpeed[1];
+      const scale = c.scale ?? D.scale;
+      const brightness = c.brightness ?? D.brightness;
+      const iterations = c.iterations ?? D.iterations;
+      const colorLow = c.colorLowA ?? D.colorLowA;
+      const low0 = colorLow[0];
+      const low1 = colorLow[1];
+      const low2 = colorLow[2];
+      const colorHigh = c.colorHighA ?? D.colorHighA;
+      const high0 = colorHigh[0];
+      const high1 = colorHigh[1];
+      const high2 = colorHigh[2];
+      const fadeCx = c.fadeCx ?? D.fadeCx;
+      const fadeCy = c.fadeCy ?? D.fadeCy;
+      const fadeRx = c.fadeRx ?? D.fadeRx;
+      const fadeRy = c.fadeRy ?? D.fadeRy;
+
+      let changed = false;
+
+      if (vx !== lastSynced.vx || vy !== lastSynced.vy) {
+        lastSynced.vx = vx;
+        lastSynced.vy = vy;
+        uV[0] = vx;
+        uV[1] = vy;
+        changed = true;
+      }
+      if (scale !== lastSynced.scale) {
+        lastSynced.scale = scale;
+        p.uniforms.uS.value = scale;
+        changed = true;
+      }
+      if (brightness !== lastSynced.brightness) {
+        lastSynced.brightness = brightness;
+        p.uniforms.uB.value = brightness;
+        changed = true;
+      }
+      if (iterations !== lastSynced.iterations) {
+        lastSynced.iterations = iterations;
+        p.uniforms.uIt.value = iterations;
+        changed = true;
+      }
+      if (
+        low0 !== lastSynced.low0 ||
+        low1 !== lastSynced.low1 ||
+        low2 !== lastSynced.low2
+      ) {
+        lastSynced.low0 = low0;
+        lastSynced.low1 = low1;
+        lastSynced.low2 = low2;
+        uColorLow[0] = low0;
+        uColorLow[1] = low1;
+        uColorLow[2] = low2;
+        changed = true;
+      }
+      if (
+        high0 !== lastSynced.high0 ||
+        high1 !== lastSynced.high1 ||
+        high2 !== lastSynced.high2
+      ) {
+        lastSynced.high0 = high0;
+        lastSynced.high1 = high1;
+        lastSynced.high2 = high2;
+        uColorHigh[0] = high0;
+        uColorHigh[1] = high1;
+        uColorHigh[2] = high2;
+        changed = true;
+      }
+      if (
+        fadeCx !== lastSynced.fadeCx ||
+        fadeCy !== lastSynced.fadeCy ||
+        fadeRx !== lastSynced.fadeRx ||
+        fadeRy !== lastSynced.fadeRy
+      ) {
+        lastSynced.fadeCx = fadeCx;
+        lastSynced.fadeCy = fadeCy;
+        lastSynced.fadeRx = fadeRx;
+        lastSynced.fadeRy = fadeRy;
+        uFadeShape[0] = fadeCx;
+        uFadeShape[1] = fadeCy;
+        uFadeShape[2] = fadeRx;
+        uFadeShape[3] = fadeRy;
+        changed = true;
+      }
+
+      return changed;
+    };
+
+    const pause = (): void => {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const tick = (): void => {
+      raf = 0;
+      if (!alive || !visible || !onScreen || prefersReducedMotion) return;
+      if (hasSize) {
+        p.uniforms.uT.value = (performance.now() - t0) / 1000;
+        r.render({ scene });
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
+    const wake = (): void => {
+      if (!alive || raf || !visible || !onScreen || prefersReducedMotion) {
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+
     const onResize = (): void => {
       const w = el.clientWidth;
       const h = el.clientHeight;
+      if (w === 0 || h === 0) {
+        hasSize = false;
+        return;
+      }
+      hasSize = true;
       r.setSize(w, h);
-      p.uniforms.uR.value = [gl.drawingBufferWidth, gl.drawingBufferHeight];
+      uR[0] = gl.drawingBufferWidth;
+      uR[1] = gl.drawingBufferHeight;
+      if (prefersReducedMotion && visible && onScreen) {
+        r.render({ scene });
+      } else {
+        wake();
+      }
     };
 
-    onResize();
-    const ro = new ResizeObserver(onResize);
-    ro.observe(el);
+    syncRef.current = (): void => {
+      if (sync() && hasSize && prefersReducedMotion && visible && onScreen) {
+        r.render({ scene });
+      }
+    };
 
-    let raf = 0;
-    let visible = true;
-    let onScreen = true;
-    const t0 = performance.now();
+    const syncBg = (): void => {
+      const next = readBgColor(document.documentElement);
+      if (
+        next[0] === uBgColor[0] &&
+        next[1] === uBgColor[1] &&
+        next[2] === uBgColor[2]
+      ) {
+        return;
+      }
+      uBgColor[0] = next[0];
+      uBgColor[1] = next[1];
+      uBgColor[2] = next[2];
+      if (hasSize && prefersReducedMotion && visible && onScreen) {
+        r.render({ scene });
+      }
+    };
 
     const onVisibility = (): void => {
       visible = document.visibilityState === "visible";
+      if (visible) wake();
+      else pause();
     };
+
+    const onMotionChange = (event: MediaQueryListEvent): void => {
+      prefersReducedMotion = event.matches;
+      if (prefersReducedMotion) pause();
+      else wake();
+    };
+
+    sync();
+    onResize();
+    if (hasSize) r.render({ scene });
+
+    const ro = new ResizeObserver(onResize);
+    ro.observe(el);
     document.addEventListener("visibilitychange", onVisibility);
+    motionQuery?.addEventListener("change", onMotionChange);
 
     const io = new IntersectionObserver(
       (entries) => {
         for (const e of entries) onScreen = e.isIntersecting;
+        if (onScreen) {
+          if (hasSize && prefersReducedMotion && visible) {
+            r.render({ scene });
+          } else {
+            wake();
+          }
+        } else {
+          pause();
+        }
       },
       { rootMargin: "100px" }
     );
     io.observe(el);
 
-    const syncBg = (): void => {
-      p.uniforms.uBgColor.value = readBgColor(document.documentElement);
-    };
     const themeObserver = new MutationObserver(syncBg);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class", "data-theme", "style"],
     });
-    syncBg();
 
-    const sync = (): void => {
-      const c = pr.current;
-      p.uniforms.uV.value = [...(c.flowSpeed ?? D.flowSpeed)];
-      p.uniforms.uS.value = c.scale ?? D.scale;
-      p.uniforms.uB.value = c.brightness ?? D.brightness;
-      p.uniforms.uIt.value = c.iterations ?? D.iterations;
-      p.uniforms.uColorLow.value = [...(c.colorLowA ?? D.colorLowA)];
-      p.uniforms.uColorHigh.value = [...(c.colorHighA ?? D.colorHighA)];
-      p.uniforms.uFadeShape.value = [
-        c.fadeCx ?? D.fadeCx,
-        c.fadeCy ?? D.fadeCy,
-        c.fadeRx ?? D.fadeRx,
-        c.fadeRy ?? D.fadeRy,
-      ];
-    };
-
-    const tick = (): void => {
-      if (visible && onScreen) {
-        p.uniforms.uT.value = (performance.now() - t0) / 1000;
-        sync();
-        r.render({ scene });
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
+    wake();
 
     return () => {
-      cancelAnimationFrame(raf);
+      alive = false;
+      syncRef.current = null;
+      pause();
       ro.disconnect();
       io.disconnect();
       themeObserver.disconnect();
+      motionQuery?.removeEventListener("change", onMotionChange);
       document.removeEventListener("visibilitychange", onVisibility);
+      p.remove();
+      geo.remove();
       if (gl.canvas.parentElement === el) el.removeChild(gl.canvas);
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     };

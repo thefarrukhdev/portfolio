@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 interface ContactContextType {
   isOpen: boolean;
@@ -14,19 +21,28 @@ const ContactContext = createContext<ContactContextType>({
   closeContact: () => {},
 });
 
-export function ContactProvider({ children }: { children: ReactNode }): ReactNode {
+export function ContactProvider({
+  children,
+}: {
+  children: ReactNode;
+}): ReactNode {
   const [isOpen, setIsOpen] = useState(false);
 
+  const openContact = useCallback(() => {
+    setIsOpen(true);
+  }, []);
+
+  const closeContact = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  const value = useMemo<ContactContextType>(
+    () => ({ isOpen, openContact, closeContact }),
+    [isOpen, openContact, closeContact]
+  );
+
   return (
-    <ContactContext.Provider
-      value={{
-        isOpen,
-        openContact: () => setIsOpen(true),
-        closeContact: () => setIsOpen(false),
-      }}
-    >
-      {children}
-    </ContactContext.Provider>
+    <ContactContext.Provider value={value}>{children}</ContactContext.Provider>
   );
 }
 

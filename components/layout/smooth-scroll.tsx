@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
 import Lenis from "lenis";
+import { useEffect, useRef, type ReactNode } from "react";
+
+import { useContact } from "@/components/contact/contact-context";
 import { features } from "@/lib/config";
+import { useReducedMotion } from "@/lib/motion";
 
 const LENIS_OPTIONS = {
   duration: 1.6,
@@ -14,42 +17,38 @@ const LENIS_OPTIONS = {
   touchMultiplier: 2,
 };
 
-export function SmoothScroll({
-  children,
-}: {
-  children: ReactNode;
-}): ReactNode {
+export function SmoothScroll({ children }: { children: ReactNode }): ReactNode {
+  const { isOpen } = useContact();
+  const prefersReducedMotion = useReducedMotion();
+  const lenisRef = useRef<Lenis | null>(null);
+
   useEffect(() => {
-    if (!features.smoothScroll) return;
-
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    if (prefersReducedMotion) return;
+    if (!features.smoothScroll || prefersReducedMotion) return;
 
     const lenis = new Lenis(LENIS_OPTIONS);
+    lenisRef.current = lenis;
+    let rafId = 0;
 
     function raf(time: number): void {
       lenis.raf(time);
-      requestAnimationFrame(raf);
+      rafId = requestAnimationFrame(raf);
     }
 
-    const rafId = requestAnimationFrame(raf);
+    rafId = requestAnimationFrame(raf);
 
     function handleAnchorClick(e: MouseEvent): void {
-      const target = e.target as HTMLElement;
-      const anchor = target.closest('a[href^="#"]');
+      if (!(e.target instanceof Element)) return;
+      const anchor = e.target.closest('a[href^="#"]');
       if (!anchor) return;
 
       const href = anchor.getAttribute("href");
       if (!href || href === "#") return;
 
       const element = document.querySelector(href);
-      if (!element) return;
+      if (!(element instanceof HTMLElement)) return;
 
       e.preventDefault();
-      lenis.scrollTo(element as HTMLElement, { offset: -100 });
+      lenis.scrollTo(element, { offset: -100 });
     }
 
     document.addEventListener("click", handleAnchorClick);
@@ -58,8 +57,19 @@ export function SmoothScroll({
       document.removeEventListener("click", handleAnchorClick);
       cancelAnimationFrame(rafId);
       lenis.destroy();
+      lenisRef.current = null;
     };
-  }, []);
+  }, [prefersReducedMotion]);
+
+  useEffect(() => {
+    if (!features.smoothScroll || prefersReducedMotion) return;
+
+    if (isOpen) {
+      lenisRef.current?.stop();
+    } else {
+      lenisRef.current?.start();
+    }
+  }, [isOpen, prefersReducedMotion]);
 
   return <>{children}</>;
 }
