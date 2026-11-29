@@ -12,6 +12,23 @@ import {
  */
 
 /* -------------------------------------------------------------------------- */
+/* Brand & Navigation                                                         */
+/* -------------------------------------------------------------------------- */
+
+export const brandName = "Farrukh Jumayev";
+
+export type NavItem = {
+  readonly label: string;
+  readonly href: string;
+};
+
+export const navItems = [
+  { label: "Home", href: "/" },
+  { label: "Projects", href: "/projects" },
+  { label: "About", href: "/about" },
+] as const satisfies readonly NavItem[];
+
+/* -------------------------------------------------------------------------- */
 /* Hero                                                                       */
 /* -------------------------------------------------------------------------- */
 
@@ -22,13 +39,14 @@ export const hero = {
   headingLines: ["I build things", "for the web."] as const,
   tagline:
     "Full Stack Software Engineer specializing in scalable web systems, resilient backend APIs, and high-performance interfaces with Next.js 15, TypeScript, Node.js/NestJS, Python, and PostgreSQL.",
+  shortTagline: "I build fast, reliable software and scalable web systems.",
   portrait: {
     src: "/farrukh.jpg",
     alt: "Farrukh Jumayev portrait",
   },
   ctas: {
     primary: { label: "View My Work", href: "/projects" },
-    resume: { label: "Resume", href: "/Farrukh_Resume.pdf?v=5" },
+    resume: { label: "Resume", href: "/Farrukh_Resume.pdf?v=6" },
   },
 } as const;
 
@@ -43,6 +61,8 @@ export type Project = {
   title: string;
   description: string;
   meta: string;
+  year?: string;
+  stack?: readonly string[];
   imageRatio: number;
   image: string;
   imageAlt: string;
@@ -60,6 +80,14 @@ export const projects: Project[] = [
     description:
       "Engineered the institutional career placement portal connecting 500+ active software engineers from School 21 (42 Network) with tech employers. Implemented authenticated student portfolios, multi-attribute vacancy search filters, and an administrative candidate tracking pipeline. Built accessible, WCAG-compliant UI primitives with ShadCN and Radix UI, achieving 98+ Google Lighthouse scores.",
     meta: "Next.js 15 · TypeScript · Tailwind CSS · ShadCN UI · REST APIs, 2026",
+    year: "2026",
+    stack: [
+      "Next.js 15",
+      "TypeScript",
+      "Tailwind CSS",
+      "ShadCN UI",
+      "REST APIs",
+    ],
     imageRatio: 16 / 10,
     image: "/projects/careerhub.png",
     imageAlt: "School 21 CareerHub screenshot",
@@ -74,6 +102,8 @@ export const projects: Project[] = [
     description:
       "Architected the responsive client booking interface and administrative property dashboard. Engineered multi-step reservation workflows with dynamic date-range pickers, room availability filters, and guest forms. Integrated NestJS REST APIs with client-side state management for real-time booking confirmation and authenticated user sessions.",
     meta: "Next.js 15 · TypeScript · Tailwind CSS · REST APIs, 2026",
+    year: "2026",
+    stack: ["Next.js 15", "TypeScript", "Tailwind CSS", "REST APIs"],
     imageRatio: 16 / 10,
     image: "/projects/safaar.png",
     imageAlt: "Safaar Travel & Accommodation Platform screenshot",
@@ -88,6 +118,15 @@ export const projects: Project[] = [
     description:
       "Architected an end-to-end B2B construction marketplace and logistics catalog. Integrated Google Gemini AI with structured JSON schema validation for automated technical material estimation, and engineered responsive data tables with client caching (TanStack Query) to render 1,000+ SKU inventory items smoothly.",
     meta: "Turborepo · Next.js · Node.js · TypeScript · Gemini AI · Tailwind CSS, 2026",
+    year: "2026",
+    stack: [
+      "Turborepo",
+      "Next.js",
+      "Node.js",
+      "TypeScript",
+      "Gemini AI",
+      "Tailwind CSS",
+    ],
     imageRatio: 16 / 10,
     image: "/projects/bunkerstroy.png",
     imageAlt: "BunkerStroy B2B Marketplace screenshot",
@@ -102,6 +141,8 @@ export const projects: Project[] = [
     description:
       "Developed an administrative analytics portal and vacancy hub for university graduates and corporate recruiters. Constructed interactive data visualization dashboards for administrative staff to monitor graduate placement statistics and employment trends, streamlining student application workflows and reducing API roundtrip latency by 35%.",
     meta: "Next.js · React · TypeScript · Tailwind CSS · REST APIs, 2025",
+    year: "2025",
+    stack: ["Next.js", "React", "TypeScript", "Tailwind CSS", "REST APIs"],
     imageRatio: 16 / 10,
     image: "/projects/kokand_university_lightMode.png",
     imageAlt: "Kokand University platform screenshot",
@@ -116,6 +157,8 @@ export const projects: Project[] = [
     description:
       "Engineered a mobile-first Telegram Mini App frontend for PAYMEX, a financial services platform enabling currency exchange and international payments. Features responsive glassmorphism UI, ITCSS architecture, Telegram WebApp API integration, and dark-green theme.",
     meta: "React · Telegram WebApp API · JavaScript · ITCSS Architecture, 2026",
+    year: "2026",
+    stack: ["React", "Telegram WebApp API", "JavaScript", "ITCSS Architecture"],
     imageRatio: 16 / 10,
     image: "/projects/paymex-projects.png",
     imageAlt: "PAYMEX Telegram Mini App screenshot",
@@ -232,16 +275,106 @@ export const stackChips: StackChip[] = [
 /* Contact                                                                    */
 /* -------------------------------------------------------------------------- */
 
+export const contactEmail = "the.farrukh.dev@gmail.com";
+
 export const contact = {
   heading: "Let\u2019s connect",
   subtitle:
     "I\u2019m always open to discussing new engineering opportunities, full-stack projects, and technical collaborations. Feel free to reach out!",
   cta: { label: "See projects", href: "/projects" },
+  email: contactEmail,
   socials: {
-    email: "mailto:the.farrukh.dev@gmail.com",
+    email: `mailto:${contactEmail}`,
     linkedin: "https://www.linkedin.com/in/farrukhdjumayev",
     github: "https://github.com/thefarrukhdev",
+    telegram: "https://t.me/Farrukh_Djumayev",
   },
   copyright: "2026 © Farrukh Jumayev",
   role: "Full Stack Software Engineer",
+} as const;
+
+/* -------------------------------------------------------------------------- */
+/* About — Bio & Links                                                        */
+/* -------------------------------------------------------------------------- */
+
+export type BioSegment = {
+  readonly text: string;
+  readonly strong?: boolean;
+};
+
+export type AboutLink = {
+  readonly label: string;
+  readonly href: string;
+  readonly external: boolean;
+};
+
+export const about = {
+  bannerTitle: "About Me",
+  headingPrefix: "Hello! I\u2019m ",
+  headingName: brandName,
+  introLight: [
+    { text: "Hello! I\u2019m " },
+    { text: brandName, strong: true },
+    { text: " \u2014 a " },
+    { text: "Full Stack Software Engineer", strong: true },
+    { text: " specializing in " },
+    {
+      text: "Next.js 15, TypeScript, Node.js/NestJS, and PostgreSQL",
+      strong: true,
+    },
+    {
+      text: ", focused on architecting resilient backend systems and high-performance user interfaces.",
+    },
+  ] as readonly BioSegment[],
+  introDark: [
+    { text: "A " },
+    { text: "Full Stack Software Engineer", strong: true },
+    { text: " specializing in " },
+    {
+      text: "Next.js 15, TypeScript, Node.js/NestJS, and PostgreSQL",
+      strong: true,
+    },
+    {
+      text: ", focused on architecting resilient backend systems and high-performance user interfaces.",
+    },
+  ] as readonly BioSegment[],
+  paragraphs: [
+    [
+      {
+        text: "My engineering approach combines fast product shipping velocity with deterministic backend integrity. I embrace ",
+      },
+      { text: "strict type safety", strong: true },
+      { text: ", " },
+      { text: "atomic transactions", strong: true },
+      { text: ", and " },
+      { text: "Core Web Vitals optimization", strong: true },
+      { text: " as core foundations of my work." },
+    ],
+    [
+      {
+        text: "Grounded in rigorous computer science and systems foundations through ",
+      },
+      { text: "School 21 / 42 Network", strong: true },
+      {
+        text: " (C, memory management, algorithms, POSIX systems). Always focused on ",
+      },
+      {
+        text: "building reliable products and collaborating",
+        strong: true,
+      },
+      { text: " with ambitious teams." },
+    ],
+  ] as readonly (readonly BioSegment[])[],
+  figure: {
+    src: hero.portrait.src,
+    alt: brandName,
+    caption: `${brandName} \u2014 Full Stack Software Engineer`,
+  },
+  closingPrompt: "Interested in collaborating or seeing what I\u2019ve built?",
+  links: [
+    { label: "View Projects", href: contact.cta.href, external: false },
+    { label: "Resume", href: hero.ctas.resume.href, external: true },
+    { label: "GitHub", href: contact.socials.github, external: true },
+    { label: "LinkedIn", href: contact.socials.linkedin, external: true },
+  ] as readonly AboutLink[],
 } as const;

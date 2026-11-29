@@ -1,26 +1,20 @@
+import net from "node:net";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  asTrimmedString,
+  extractClientIp,
+  extractVercelGeo,
+  formatLocalTimestamp,
+  isPlainObject,
+  isPrivateOrReservedIp,
+  safeDecodeUriComponent,
+} from "@/lib/request-meta";
 import { escapeHtml, sendTelegramNotification } from "@/lib/telegram";
 
-function parseDevice(ua: string) {
-  let os = "Noma'lum OS";
-  if (/windows/i.test(ua)) os = "Windows PC";
-  else if (/macintosh|mac os x/i.test(ua)) os = "macOS (Apple Mac)";
-  else if (/android/i.test(ua)) os = "Android";
-  else if (/iphone/i.test(ua)) os = "Apple iPhone";
-  else if (/ipad/i.test(ua)) os = "Apple iPad";
-  else if (/linux/i.test(ua)) os = "Linux";
-
-  let browser = "Noma'lum Brauzer";
-  if (/edg/i.test(ua)) browser = "Edge";
-  else if (/chrome|crios/i.test(ua) && !/opr|opera/i.test(ua)) browser = "Chrome";
-  else if (/safari/i.test(ua) && !/chrome/i.test(ua)) browser = "Safari";
-  else if (/firefox|fxios/i.test(ua)) browser = "Firefox";
-  else if (/opera|opr/i.test(ua)) browser = "Opera";
-
-  const isMobile = /mobile|iphone|android|ipad/i.test(ua);
-  const deviceType = isMobile ? "📱 Mobil Qurilma" : "💻 Kompyuter (Desktop)";
-
-  return { os, browser, deviceType };
+interface DeviceInfo {
+  os: string;
+  browser: string;
+  deviceType: string;
 }
 
 interface IpEnrichment {
@@ -35,210 +29,332 @@ interface IpEnrichment {
   asNumber?: string;
 }
 
+interface TrackPayload {
+  type: "event" | "visit";
+  vid: string;
+  hwHash: string;
+  visitCount: number;
+  isReturning: boolean;
+  initialSource: string;
+  path: string;
+  sourceBadge: string;
+  inApp: string;
+  refParam: string;
+  referrer: string;
+  screen: string;
+  viewport: string;
+  refreshRate: string;
+  colorGamut: string;
+  battery: string;
+  gpu: string;
+  cpu: string;
+  ram: string;
+  connection: string;
+  timezone: string;
+  languages: string;
+  action: string;
+  meta: Record<string, unknown>;
+}
+
+interface ReportContext {
+  ip: string;
+  locationText: string;
+  lat: string;
+  lon: string;
+  timeFormatted: string;
+  device: DeviceInfo;
+}
+
+function parseDevice(ua: string): DeviceInfo {
+  let os = "Noma'lum OS";
+  if (/windows/i.test(ua)) os = "Windows PC";
+  else if (/macintosh|mac os x/i.test(ua)) os = "macOS (Apple Mac)";
+  else if (/android/i.test(ua)) os = "Android";
+  else if (/iphone/i.test(ua)) os = "Apple iPhone";
+  else if (/ipad/i.test(ua)) os = "Apple iPad";
+  else if (/linux/i.test(ua)) os = "Linux";
+
+  let browser = "Noma'lum Brauzer";
+  if (/edg/i.test(ua)) browser = "Edge";
+  else if (/chrome|crios/i.test(ua) && !/opr|opera/i.test(ua)) {
+    browser = "Chrome";
+  } else if (/safari/i.test(ua) && !/chrome/i.test(ua)) browser = "Safari";
+  else if (/firefox|fxios/i.test(ua)) browser = "Firefox";
+  else if (/opera|opr/i.test(ua)) browser = "Opera";
+
+  const isMobile = /mobile|iphone|android|ipad/i.test(ua);
+  const deviceType = isMobile ? "📱 Mobil Qurilma" : "💻 Kompyuter (Desktop)";
+
+  return { os, browser, deviceType };
+}
+
 async function enrichIp(ip: string): Promise<IpEnrichment> {
-  // Agar lokal yoki ichki IP bo'lsa, tashqi API chaqirmaymiz
-  if (
-    !ip ||
-    ip === "127.0.0.1" ||
-    ip === "::1" ||
-    ip.startsWith("192.168.") ||
-    ip.startsWith("10.") ||
-    ip.startsWith("172.")
-  ) {
+  if (net.isIP(ip) === 0 || isPrivateOrReservedIp(ip)) {
     return {};
   }
 
   try {
-    const url = `http://ip-api.com/json/${ip}?fields=status,country,regionName,city,lat,lon,isp,org,as,mobile,proxy,hosting`;
+    const url = `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,lat,lon,isp,org,as,mobile,proxy,hosting`;
     const res = await fetch(url, {
       signal: AbortSignal.timeout(1200),
     });
     if (!res.ok) return {};
-    const data = await res.json();
-    if (data.status !== "success") return {};
 
-    return {
-      isp: data.isp,
-      org: data.org,
-      city: data.city,
-      country: data.country,
-      lat: data.lat,
-      lon: data.lon,
-      isMobile: Boolean(data.mobile),
-      isProxy: Boolean(data.proxy || data.hosting),
-      asNumber: data.as,
+    const raw: unknown = await res.json().catch(() => null);
+    if (!isPlainObject(raw) || raw.status !== "success") return {};
+
+    const enrichment: IpEnrichment = {
+      isMobile: Boolean(raw.mobile),
+      isProxy: Boolean(raw.proxy || raw.hosting),
     };
+
+    if (typeof raw.isp === "string" && raw.isp) enrichment.isp = raw.isp;
+    if (typeof raw.org === "string" && raw.org) enrichment.org = raw.org;
+    if (typeof raw.city === "string" && raw.city) enrichment.city = raw.city;
+    if (typeof raw.country === "string" && raw.country) {
+      enrichment.country = raw.country;
+    }
+    if (typeof raw.lat === "number" && Number.isFinite(raw.lat)) {
+      enrichment.lat = raw.lat;
+    }
+    if (typeof raw.lon === "number" && Number.isFinite(raw.lon)) {
+      enrichment.lon = raw.lon;
+    }
+    if (typeof raw.as === "string" && raw.as) enrichment.asNumber = raw.as;
+
+    return enrichment;
   } catch {
     return {};
   }
 }
 
-export async function POST(req: NextRequest) {
+function parseTrackPayload(rawBody: Record<string, unknown>): TrackPayload {
+  const rawCount = rawBody.visitCount;
+  const visitCount =
+    typeof rawCount === "number" && Number.isFinite(rawCount) && rawCount >= 1
+      ? Math.min(Math.floor(rawCount), 1_000_000)
+      : 1;
+
+  return {
+    type: rawBody.type === "event" ? "event" : "visit",
+    vid: asTrimmedString(rawBody.vid, 64) || "usr_anon",
+    hwHash: asTrimmedString(rawBody.hwHash, 64),
+    visitCount,
+    isReturning: rawBody.isReturning === true,
+    initialSource: asTrimmedString(rawBody.initialSource, 200),
+    path: asTrimmedString(rawBody.path, 300) || "/",
+    sourceBadge:
+      asTrimmedString(rawBody.sourceBadge, 200) || "🌐 Noma'lum manba",
+    inApp: asTrimmedString(rawBody.inApp, 100),
+    refParam: asTrimmedString(rawBody.refParam, 100),
+    referrer: asTrimmedString(rawBody.referrer, 300) || "Bo'sh",
+    screen: asTrimmedString(rawBody.screen, 64) || "Noma'lum",
+    viewport: asTrimmedString(rawBody.viewport, 64) || "Noma'lum",
+    refreshRate: asTrimmedString(rawBody.refreshRate, 32),
+    colorGamut: asTrimmedString(rawBody.colorGamut, 64),
+    battery: asTrimmedString(rawBody.battery, 64),
+    gpu: asTrimmedString(rawBody.gpu, 200) || "Noma'lum GPU",
+    cpu: asTrimmedString(rawBody.cpu, 64) || "Noma'lum",
+    ram: asTrimmedString(rawBody.ram, 64) || "Noma'lum",
+    connection: asTrimmedString(rawBody.connection, 100) || "Noma'lum",
+    timezone: asTrimmedString(rawBody.timezone, 100) || "Noma'lum",
+    languages: asTrimmedString(rawBody.languages, 120) || "en",
+    action: asTrimmedString(rawBody.action, 200),
+    meta: isPlainObject(rawBody.meta) ? rawBody.meta : {},
+  };
+}
+
+function formatLocationText(
+  country: string,
+  city: string,
+  region: string
+): string {
+  if (country === "Noma'lum") return "Lokal / Aniqlanmadi";
+
+  const parts: string[] = [];
+  if (city) parts.push(city);
+  if (region && !city.includes(region)) parts.push(region);
+  parts.push(country);
+  return parts.join(", ");
+}
+
+function isValidCoordinate(value: string): boolean {
+  return value.length > 0 && Number.isFinite(Number(value));
+}
+
+function formatEventReport(payload: TrackPayload, ctx: ReportContext): string {
+  const metaLines: string[] = [];
+  let count = 0;
+
+  for (const [rawKey, rawValue] of Object.entries(payload.meta)) {
+    if (count >= 10) break;
+    if (
+      typeof rawValue !== "string" &&
+      typeof rawValue !== "number" &&
+      typeof rawValue !== "boolean"
+    ) {
+      continue;
+    }
+    const key = asTrimmedString(rawKey, 64);
+    const val = asTrimmedString(String(rawValue), 300);
+    if (key && val) {
+      metaLines.push(
+        `• <b>${escapeHtml(key)}:</b> <code>${escapeHtml(val)}</code>`
+      );
+      count += 1;
+    }
+  }
+
+  return [
+    `🎯 <b>TASHRIFCHI HARAKATI (Signal)!</b>`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `🔥 <b>Harakat:</b> ${escapeHtml(payload.action)}`,
+    `👤 <b>Foydalanuvchi:</b> <code>#${escapeHtml(payload.vid)}</code> (${payload.visitCount}-tashrif)`,
+    payload.hwHash
+      ? `🧬 <b>Apparat kodi:</b> <code>#hw_${escapeHtml(payload.hwHash)}</code>`
+      : "",
+    `📌 <b>Manbasi:</b> ${escapeHtml(payload.sourceBadge)}`,
+    `📄 <b>Joriy sahifa:</b> <code>${escapeHtml(payload.path)}</code>`,
+    ...(metaLines.length > 0 ? [``, ...metaLines] : []),
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📍 <b>Joylashuv:</b> ${escapeHtml(ctx.locationText)}`,
+    `🌐 <b>IP:</b> <code>${escapeHtml(ctx.ip)}</code>`,
+    `⏰ <b>Vaqt:</b> ${ctx.timeFormatted} (Toshkent)`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function formatVisitReport(
+  payload: TrackPayload,
+  ctx: ReportContext,
+  ipInfo: IpEnrichment
+): string {
+  const title = payload.isReturning
+    ? `🔥 <b>QAYTA TASHRIF! (${payload.visitCount}-marta kirdi)</b>`
+    : `⚡️ <b>YANGI TASHRIFCHI ANIQLANDI!</b>`;
+
+  const mapsLink =
+    isValidCoordinate(ctx.lat) && isValidCoordinate(ctx.lon)
+      ? `🗺 <b>Xarita:</b> <a href="https://maps.google.com/?q=${escapeHtml(encodeURIComponent(ctx.lat))},${escapeHtml(encodeURIComponent(ctx.lon))}">Google Maps'da ko'rish</a>`
+      : "";
+
+  const networkTypeBadge = ipInfo.isMobile
+    ? "📱 Mobil internet (4G/5G)"
+    : "🏠 Simli Wi-Fi / Ofis interneti";
+
+  const vpnBadge = ipInfo.isProxy
+    ? "⚠️ VPN / Proksi aniqlandi"
+    : "🟢 Haqiqiy IP (VPN yo'q)";
+
+  const ispLine = ipInfo.isp
+    ? `🏢 <b>Provayder:</b> ${escapeHtml(ipInfo.isp)}${
+        ipInfo.org && ipInfo.org !== ipInfo.isp
+          ? ` (${escapeHtml(ipInfo.org)})`
+          : ""
+      }`
+    : "";
+
+  return [
+    title,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📌 <b>Manba:</b> ${escapeHtml(payload.sourceBadge)}`,
+    payload.inApp ? `📱 <b>Ilova:</b> ${escapeHtml(payload.inApp)}` : "",
+    payload.refParam
+      ? `🏷 <b>Teg (Parametr):</b> <code>${escapeHtml(payload.refParam)}</code>`
+      : "",
+    payload.referrer && payload.referrer !== "Bo'sh"
+      ? `🔗 <b>Referrer:</b> ${escapeHtml(payload.referrer)}`
+      : "",
+    payload.isReturning && payload.initialSource
+      ? `🕰 <b>Ilk kelgan manbasi:</b> ${escapeHtml(payload.initialSource)}`
+      : "",
+    ``,
+    `🏢 <b>Tarmoq & Provayder:</b>`,
+    ispLine,
+    `• <b>Aloqa:</b> ${networkTypeBadge} | ${vpnBadge}`,
+    `• <b>IP:</b> <code>${escapeHtml(ctx.ip)}</code>`,
+    ``,
+    `📍 <b>Geografiya:</b>`,
+    `• <b>Joylashuv:</b> ${escapeHtml(ctx.locationText)}`,
+    mapsLink,
+    `• <b>Vaqt mintaqasi:</b> ${escapeHtml(payload.timezone)}`,
+    ``,
+    `💻 <b>Qurilma & Apparatli Barmoq Izi:</b>`,
+    `• <b>Qurilma:</b> ${ctx.device.deviceType} — <b>${escapeHtml(ctx.device.os)}</b> / <b>${escapeHtml(ctx.device.browser)}</b>`,
+    payload.hwHash
+      ? `• <b>Silicon ID:</b> <code>#hw_${escapeHtml(payload.hwHash)}</code>`
+      : "",
+    `• <b>Videokarta (GPU):</b> <code>${escapeHtml(payload.gpu)}</code>`,
+    `• <b>Tizim kuchi:</b> ${escapeHtml(payload.cpu)} | ${escapeHtml(payload.ram)}`,
+    `• <b>Ekran:</b> ${escapeHtml(payload.screen)} (Viewport: ${escapeHtml(payload.viewport)}) ${
+      payload.refreshRate ? `[${escapeHtml(payload.refreshRate)}]` : ""
+    }`,
+    payload.colorGamut
+      ? `• <b>Rang formati:</b> ${escapeHtml(payload.colorGamut)}`
+      : "",
+    payload.battery && payload.battery !== "Noma'lum"
+      ? `• <b>Batareya:</b> ${escapeHtml(payload.battery)}`
+      : "",
+    payload.connection && payload.connection !== "Noma'lum"
+      ? `• <b>Aloqa tezligi:</b> ${escapeHtml(payload.connection)}`
+      : "",
+    `• <b>Tizim tillari:</b> ${escapeHtml(payload.languages)}`,
+    ``,
+    `📄 <b>Kirgan sahifasi:</b> <code>${escapeHtml(payload.path)}</code>`,
+    `⏰ <b>Toshkent vaqti:</b> ${ctx.timeFormatted}`,
+    `🆔 <b>Visitor ID:</b> <code>#${escapeHtml(payload.vid)}</code>`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
-    const body = await req.json().catch(() => ({}));
-    const {
-      type = "visit",
-      vid = "usr_anon",
-      hwHash = "",
-      visitCount = 1,
-      isReturning = false,
-      initialSource = "",
-      path = "/",
-      sourceBadge = "🌐 Noma'lum manba",
-      inApp = "",
-      refParam = "",
-      referrer = "Bo'sh",
-      screen = "Noma'lum",
-      viewport = "Noma'lum",
-      refreshRate = "",
-      colorGamut = "",
-      battery = "",
-      gpu = "Noma'lum GPU",
-      cpu = "Noma'lum",
-      ram = "Noma'lum",
-      connection = "Noma'lum",
-      timezone = "Noma'lum",
-      languages = "en",
-      action = "",
-      meta = {},
-    } = body;
+    const rawBody: unknown = await req.json().catch(() => null);
+    if (!isPlainObject(rawBody)) {
+      return NextResponse.json(
+        { ok: false, error: "Invalid request payload" },
+        { status: 400 }
+      );
+    }
 
-    // IP Extraction
-    const forwardedFor = req.headers.get("x-forwarded-for");
-    const realIp = req.headers.get("x-real-ip");
-    const ip = forwardedFor
-      ? forwardedFor.split(",")[0]?.trim() || "127.0.0.1"
-      : realIp || "127.0.0.1";
+    const payload = parseTrackPayload(rawBody);
+    const ip = extractClientIp(req);
+    const geo = extractVercelGeo(req);
+    const vRegion = safeDecodeUriComponent(
+      req.headers.get("x-vercel-ip-country-region")?.trim() ?? ""
+    );
+    const vLat = req.headers.get("x-vercel-ip-latitude")?.trim() ?? "";
+    const vLon = req.headers.get("x-vercel-ip-longitude")?.trim() ?? "";
 
-    // Vercel Geolocation headers
-    const vCountry = req.headers.get("x-vercel-ip-country");
-    const vCity = req.headers.get("x-vercel-ip-city");
-    const vRegion = req.headers.get("x-vercel-ip-country-region");
-    const vLat = req.headers.get("x-vercel-ip-latitude");
-    const vLon = req.headers.get("x-vercel-ip-longitude");
-
-    // Server-side IP Enrichment (ISP, Organization, VPN, Mobile/Fiber)
     const ipInfo = await enrichIp(ip);
 
-    const country = ipInfo.country || vCountry || "Noma'lum";
-    const city = ipInfo.city || (vCity ? decodeURIComponent(vCity) : "");
-    const lat = ipInfo.lat ? String(ipInfo.lat) : vLat;
-    const lon = ipInfo.lon ? String(ipInfo.lon) : vLon;
+    const country = ipInfo.country || geo.country || "Noma'lum";
+    const city = ipInfo.city || geo.city || "";
+    const lat = ipInfo.lat !== undefined ? String(ipInfo.lat) : vLat;
+    const lon = ipInfo.lon !== undefined ? String(ipInfo.lon) : vLon;
 
-    let locationText = "Lokal / Aniqlanmadi";
-    if (country !== "Noma'lum") {
-      const parts = [];
-      if (city) parts.push(city);
-      if (vRegion && !city.includes(vRegion)) parts.push(vRegion);
-      parts.push(country);
-      locationText = parts.join(", ");
+    const ctx: ReportContext = {
+      ip,
+      locationText: formatLocationText(country, city, vRegion),
+      lat,
+      lon,
+      timeFormatted: formatLocalTimestamp(),
+      device: parseDevice(req.headers.get("user-agent") ?? ""),
+    };
+
+    const message =
+      payload.type === "event"
+        ? formatEventReport(payload, ctx)
+        : formatVisitReport(payload, ctx, ipInfo);
+
+    const result = await sendTelegramNotification(message);
+    if (!result.success) {
+      console.error("[Track-Visit] Notification failed:", result.error);
     }
 
-    const now = new Date();
-    const timeFormatted = now.toLocaleString("uz-UZ", {
-      timeZone: "Asia/Tashkent",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
-
-    const userAgent = req.headers.get("user-agent") || "";
-    const { os, browser, deviceType } = parseDevice(userAgent);
-
-    let message = "";
-
-    if (type === "event") {
-      // 🎯 FOYDALANUVCHI HARAKATI (Nusxaladi, rezyumeni ochdi, scroll qildi)
-      const metaLines: string[] = [];
-      if (meta && typeof meta === "object") {
-        for (const [k, v] of Object.entries(meta)) {
-          if (v) metaLines.push(`• <b>${escapeHtml(k)}:</b> <code>${escapeHtml(String(v))}</code>`);
-        }
-      }
-
-      message = [
-        `🎯 <b>TASHRIFCHI HARAKATI (Signal)!</b>`,
-        `━━━━━━━━━━━━━━━━━━━━`,
-        `🔥 <b>Harakat:</b> ${escapeHtml(action)}`,
-        `👤 <b>Foydalanuvchi:</b> <code>#${escapeHtml(vid)}</code> (${visitCount}-tashrif)`,
-        hwHash ? `🧬 <b>Apparat kodi:</b> <code>#hw_${escapeHtml(hwHash)}</code>` : "",
-        `📌 <b>Manbasi:</b> ${escapeHtml(sourceBadge)}`,
-        `📄 <b>Joriy sahifa:</b> <code>${escapeHtml(path)}</code>`,
-        ...(metaLines.length > 0 ? [``, ...metaLines] : []),
-        `━━━━━━━━━━━━━━━━━━━━`,
-        `📍 <b>Joylashuv:</b> ${escapeHtml(locationText)}`,
-        `🌐 <b>IP:</b> <code>${escapeHtml(ip)}</code>`,
-        `⏰ <b>Vaqt:</b> ${timeFormatted} (Toshkent)`,
-      ]
-        .filter(Boolean)
-        .join("\n");
-    } else {
-      // ⚡️ TO'LIQ PASSIV TELEMETRIYA VA SILICON BARMOQ IZI
-      const title = isReturning
-        ? `🔥 <b>QAYTA TASHRIF! (${visitCount}-marta kirdi)</b>`
-        : `⚡️ <b>YANGI TASHRIFCHI ANIQLANDI!</b>`;
-
-      const mapsLink = lat && lon
-        ? `🗺 <b>Xarita:</b> <a href="https://maps.google.com/?q=${lat},${lon}">Google Maps'da ko'rish</a>`
-        : "";
-
-      // Tarmoq va Provayder xulosasi
-      const networkTypeBadge = ipInfo.isMobile
-        ? "📱 Mobil internet (4G/5G)"
-        : "🏠 Simli Wi-Fi / Ofis interneti";
-
-      const vpnBadge = ipInfo.isProxy
-        ? "⚠️ VPN / Proksi aniqlandi"
-        : "🟢 Haqiqiy IP (VPN yo'q)";
-
-      const ispLine = ipInfo.isp
-        ? `🏢 <b>Provayder:</b> ${escapeHtml(ipInfo.isp)}${ipInfo.org && ipInfo.org !== ipInfo.isp ? ` (${escapeHtml(ipInfo.org)})` : ""}`
-        : "";
-
-      message = [
-        title,
-        `━━━━━━━━━━━━━━━━━━━━`,
-        `📌 <b>Manba:</b> ${escapeHtml(sourceBadge)}`,
-        inApp ? `📱 <b>Ilova:</b> ${escapeHtml(inApp)}` : "",
-        refParam ? `🏷 <b>Teg (Parametr):</b> <code>${escapeHtml(refParam)}</code>` : "",
-        referrer && referrer !== "Bo'sh" ? `🔗 <b>Referrer:</b> ${escapeHtml(referrer)}` : "",
-        isReturning && initialSource ? `🕰 <b>Ilk kelgan manbasi:</b> ${escapeHtml(initialSource)}` : "",
-        ``,
-        `🏢 <b>Tarmoq & Provayder:</b>`,
-        ispLine,
-        `• <b>Aloqa:</b> ${networkTypeBadge} | ${vpnBadge}`,
-        `• <b>IP:</b> <code>${escapeHtml(ip)}</code>`,
-        ``,
-        `📍 <b>Geografiya:</b>`,
-        `• <b>Joylashuv:</b> ${escapeHtml(locationText)}`,
-        mapsLink,
-        `• <b>Vaqt mintaqasi:</b> ${escapeHtml(timezone)}`,
-        ``,
-        `💻 <b>Qurilma & Apparatli Barmoq Izi:</b>`,
-        `• <b>Qurilma:</b> ${deviceType} — <b>${escapeHtml(os)}</b> / <b>${escapeHtml(browser)}</b>`,
-        hwHash ? `• <b>Silicon ID:</b> <code>#hw_${escapeHtml(hwHash)}</code>` : "",
-        `• <b>Videokarta (GPU):</b> <code>${escapeHtml(gpu)}</code>`,
-        `• <b>Tizim kuchi:</b> ${escapeHtml(cpu)} | ${escapeHtml(ram)}`,
-        `• <b>Ekran:</b> ${escapeHtml(screen)} (Viewport: ${escapeHtml(viewport)}) ${refreshRate ? `[${escapeHtml(refreshRate)}]` : ""}`,
-        colorGamut ? `• <b>Rang formati:</b> ${escapeHtml(colorGamut)}` : "",
-        battery && battery !== "Noma'lum" ? `• <b>Batareya:</b> ${escapeHtml(battery)}` : "",
-        connection && connection !== "Noma'lum" ? `• <b>Aloqa tezligi:</b> ${escapeHtml(connection)}` : "",
-        `• <b>Tizim tillari:</b> ${escapeHtml(languages)}`,
-        ``,
-        `📄 <b>Kirgan sahifasi:</b> <code>${escapeHtml(path)}</code>`,
-        `⏰ <b>Toshkent vaqti:</b> ${timeFormatted}`,
-        `🆔 <b>Visitor ID:</b> <code>#${escapeHtml(vid)}</code>`,
-      ]
-        .filter(Boolean)
-        .join("\n");
-    }
-
-    await sendTelegramNotification(message);
-
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: result.success });
   } catch (error: unknown) {
     console.error("[Track-Visit] Exception:", error);
     return NextResponse.json({ ok: false }, { status: 500 });

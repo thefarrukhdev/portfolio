@@ -1,59 +1,61 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  asTrimmedString,
+  extractClientIp,
+  extractVercelGeo,
+  formatLocalTimestamp,
+  isPlainObject,
+} from "@/lib/request-meta";
 import { escapeHtml, sendTelegramNotification } from "@/lib/telegram";
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json().catch(() => null);
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_NAME_LENGTH = 120;
+const MAX_EMAIL_LENGTH = 200;
+const MAX_MESSAGE_LENGTH = 2500;
 
-    if (!body || typeof body.email !== "string" || !body.email.trim()) {
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  try {
+    const rawBody: unknown = await req.json().catch(() => null);
+    if (!isPlainObject(rawBody)) {
       return NextResponse.json(
         { ok: false, error: "Email manzili kiritilishi shart." },
-        { status: 400 },
+        { status: 400 }
       );
     }
 
-    const email = body.email.trim();
-    // Oddiy email validatsiyasi
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    const rawEmail =
+      typeof rawBody.email === "string" ? rawBody.email.trim() : "";
+    if (!rawEmail) {
+      return NextResponse.json(
+        { ok: false, error: "Email manzili kiritilishi shart." },
+        { status: 400 }
+      );
+    }
+
+    if (rawEmail.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(rawEmail)) {
       return NextResponse.json(
         { ok: false, error: "Yaroqsiz email formati." },
-        { status: 400 },
+        { status: 400 }
       );
     }
 
-    const name = typeof body.name === "string" && body.name.trim()
-      ? body.name.trim()
-      : "Kiritilmadi";
-    const userMessage = typeof body.message === "string" && body.message.trim()
-      ? body.message.trim()
-      : "Xabar matni yo'q (Faqat aloqa qoldirildi)";
+    const email = rawEmail;
+    const name =
+      asTrimmedString(rawBody.name, MAX_NAME_LENGTH) || "Kiritilmadi";
+    const userMessage =
+      asTrimmedString(rawBody.message, MAX_MESSAGE_LENGTH) ||
+      "Xabar matni yo'q (Faqat aloqa qoldirildi)";
 
-    // Geolocation va IP
-    const forwardedFor = req.headers.get("x-forwarded-for");
-    const realIp = req.headers.get("x-real-ip");
-    const ip = forwardedFor
-      ? forwardedFor.split(",")[0]?.trim() || "127.0.0.1"
-      : realIp || "127.0.0.1";
+    const ip = extractClientIp(req);
+    const { country, city } = extractVercelGeo(req);
+    const locationText =
+      city && country
+        ? `${city}, ${country}`
+        : country
+          ? country
+          : "Lokal / Aniqlanmadi";
 
-    const country = req.headers.get("x-vercel-ip-country") || "Noma'lum";
-    const city = req.headers.get("x-vercel-ip-city");
-    const locationText = city && country !== "Noma'lum"
-      ? `${decodeURIComponent(city)}, ${country}`
-      : country !== "Noma'lum"
-      ? country
-      : "Lokal / Aniqlanmadi";
-
-    const now = new Date();
-    const timeFormatted = now.toLocaleString("uz-UZ", {
-      timeZone: "Asia/Tashkent",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-    });
+    const timeFormatted = formatLocalTimestamp();
 
     const telegramText = [
       `🚀 <b>YANGI ALOQA / XABAR (Lead)!</b>`,
@@ -72,18 +74,22 @@ export async function POST(req: NextRequest) {
     const result = await sendTelegramNotification(telegramText);
 
     if (!result.success) {
+      console.error("[Contact-API] Telegram error:", result.error);
       return NextResponse.json(
         { ok: false, error: "Xabarni yetkazishda xatolik yuz berdi." },
-        { status: 500 },
+        { status: 500 }
       );
     }
 
-    return NextResponse.json({ ok: true, message: "Xabaringiz muvaffaqiyatli qabul qilindi!" });
+    return NextResponse.json({
+      ok: true,
+      message: "Xabaringiz muvaffaqiyatli qabul qilindi!",
+    });
   } catch (error: unknown) {
     console.error("[Contact-API] Exception:", error);
     return NextResponse.json(
       { ok: false, error: "Serverda kutilmagan xatolik." },
-      { status: 500 },
+      { status: 500 }
     );
   }
 }

@@ -4,13 +4,13 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #0a0a0a;
-  --muted: #f5f5f5;
+  --foreground: #162232;
+  --muted: #fafafc;
   --muted-foreground: #737373;
-  --border: #e5e5e5;
-  --ring: #0066ff;
+  --border: #eeeeee;
+  --ring: #1e90ff;
   --frame: #ffffff;
-  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-source-sans), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
 }
@@ -23,6 +23,7 @@
   --border: #262626;
   --ring: #3b82f6;
   --frame: #0a0a0a;
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
 }
 
 @theme inline {
@@ -121,7 +122,7 @@ html[data-theme-anim="1"]::view-transition-new(root) {
 }
 
 .site-frame {
-  display: block;
+  display: none;
   position: absolute;
   z-index: 9999;
   pointer-events: none;
@@ -150,7 +151,7 @@ html[data-theme-anim="1"]::view-transition-new(root) {
 }
 
 .site-corner {
-  display: block;
+  display: none;
   position: absolute;
   z-index: 9998;
   pointer-events: none;
@@ -169,9 +170,16 @@ html[data-theme-anim="1"]::view-transition-new(root) {
   transform: rotate(180deg);
 }
 
+.dark .site-frame,
+.dark .site-corner {
+  display: block;
+}
+
 @media (max-width: 850px) {
   .site-frame,
-  .site-corner {
+  .site-corner,
+  .dark .site-frame,
+  .dark .site-corner {
     display: none;
   }
 }

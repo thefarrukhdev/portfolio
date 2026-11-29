@@ -7,8 +7,7 @@ import type { ReactNode } from "react";
 
 import { ContactButton } from "./contact-button";
 import { contact } from "@/lib/content";
-
-const EASE = [0.22, 1, 0.36, 1] as const;
+import { EASE } from "@/lib/motion";
 
 export function ContactCardCtas(): ReactNode {
   return (
@@ -16,7 +15,7 @@ export function ContactCardCtas(): ReactNode {
       <motion.div
         layout
         transition={{ layout: { duration: 0.35, ease: EASE } }}
-        className="mt-2 flex flex-wrap sm:flex-nowrap items-center gap-2.5 sm:gap-3"
+        className="mt-2 flex flex-wrap items-center gap-2.5 sm:flex-nowrap sm:gap-3"
       >
         <div className="shrink-0">
           <ContactButton />
@@ -29,11 +28,11 @@ export function ContactCardCtas(): ReactNode {
         >
           <Link
             href={contact.cta.href}
-            className="border border-foreground/5 focus-ring group inline-flex cursor-pointer items-center gap-2 rounded-xl bg-background px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-medium text-foreground shadow-md/2 transition-colors whitespace-nowrap shrink-0"
+            className="focus-ring group border-foreground/5 bg-background text-foreground hover:border-foreground/5 hover:text-foreground inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium whitespace-nowrap shadow-md/2 transition-colors sm:px-5 sm:text-sm"
           >
             {contact.cta.label}
             <ArrowRight
-              className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5 shrink-0"
+              className="h-4 w-4 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5"
               aria-hidden="true"
             />
           </Link>
