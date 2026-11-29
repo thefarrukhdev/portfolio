@@ -6,7 +6,7 @@ export const siteConfig = {
   description:
     "Full Stack Software Engineer specializing in Next.js 15, TypeScript, Node.js, Python, and PostgreSQL. Focused on architecting scalable backend APIs, deterministic data systems, and high-performance web platforms.",
   url: SITE_URL,
-  ogImage: "/farrukh.jpg",
+  ogImage: "/farrukh.webp",
   creator: "@thefarrukhdev",
   authors: [
     {

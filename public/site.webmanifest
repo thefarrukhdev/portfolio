@@ -1,11 +1,11 @@
 {
-  "name": "Farrukh Jumayev — Frontend Engineer",
+  "name": "Farrukh Jumayev — Full Stack Engineer",
   "short_name": "Farrukh",
   "description": "Frontend Engineer specializing in modern web architecture, React, Next.js, and TypeScript.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "theme_color": "#1e90ff",
   "icons": [
     {
       "src": "/icon.svg",
