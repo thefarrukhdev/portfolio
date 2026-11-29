@@ -38,10 +38,10 @@ export const hero = {
   name: "I\u2019m Farrukh",
   headingLines: ["I build things", "for the web."] as const,
   tagline:
-    "Full Stack Software Engineer specializing in scalable web systems, resilient backend APIs, and high-performance interfaces with Next.js 15, TypeScript, Node.js/NestJS, Python, and PostgreSQL.",
+    "Full Stack Software Engineer specializing in scalable web systems, resilient backend APIs, and high-performance interfaces with Next.js 16, TypeScript, Node.js/NestJS, Python, and PostgreSQL.",
   shortTagline: "I build fast, reliable software and scalable web systems.",
   portrait: {
-    src: "/farrukh.jpg",
+    src: "/farrukh.webp",
     alt: "Farrukh Jumayev portrait",
   },
   ctas: {
@@ -79,17 +79,17 @@ export const projects: Project[] = [
       "Institutional career & placement platform connecting 500+ School 21 engineers with tech employers.",
     description:
       "Engineered the institutional career placement portal connecting 500+ active software engineers from School 21 (42 Network) with tech employers. Implemented authenticated student portfolios, multi-attribute vacancy search filters, and an administrative candidate tracking pipeline. Built accessible, WCAG-compliant UI primitives with ShadCN and Radix UI, achieving 98+ Google Lighthouse scores.",
-    meta: "Next.js 15 · TypeScript · Tailwind CSS · ShadCN UI · REST APIs, 2026",
+    meta: "Next.js 16 · TypeScript · Tailwind CSS · ShadCN UI · REST APIs, 2026",
     year: "2026",
     stack: [
-      "Next.js 15",
+      "Next.js 16",
       "TypeScript",
       "Tailwind CSS",
       "ShadCN UI",
       "REST APIs",
     ],
     imageRatio: 16 / 10,
-    image: "/projects/careerhub.png",
+    image: "/projects/careerhub.webp",
     imageAlt: "School 21 CareerHub screenshot",
     demoUrl: "https://careerhub.21-school.uz/",
   },
@@ -101,11 +101,11 @@ export const projects: Project[] = [
       "Modern accommodation and travel booking platform with multi-step reservation flows and host dashboards.",
     description:
       "Architected the responsive client booking interface and administrative property dashboard. Engineered multi-step reservation workflows with dynamic date-range pickers, room availability filters, and guest forms. Integrated NestJS REST APIs with client-side state management for real-time booking confirmation and authenticated user sessions.",
-    meta: "Next.js 15 · TypeScript · Tailwind CSS · REST APIs, 2026",
+    meta: "Next.js 16 · TypeScript · Tailwind CSS · REST APIs, 2026",
     year: "2026",
-    stack: ["Next.js 15", "TypeScript", "Tailwind CSS", "REST APIs"],
+    stack: ["Next.js 16", "TypeScript", "Tailwind CSS", "REST APIs"],
     imageRatio: 16 / 10,
-    image: "/projects/safaar.png",
+    image: "/projects/safaar.webp",
     imageAlt: "Safaar Travel & Accommodation Platform screenshot",
     demoUrl: "https://safaar.uz/",
   },
@@ -128,7 +128,7 @@ export const projects: Project[] = [
       "Tailwind CSS",
     ],
     imageRatio: 16 / 10,
-    image: "/projects/bunkerstroy.png",
+    image: "/projects/bunkerstroy.webp",
     imageAlt: "BunkerStroy B2B Marketplace screenshot",
     demoUrl: "https://bunkerstroy.uz/",
   },
@@ -144,7 +144,7 @@ export const projects: Project[] = [
     year: "2025",
     stack: ["Next.js", "React", "TypeScript", "Tailwind CSS", "REST APIs"],
     imageRatio: 16 / 10,
-    image: "/projects/kokand_university_lightMode.png",
+    image: "/projects/kokand_university_lightMode.webp",
     imageAlt: "Kokand University platform screenshot",
     demoUrl: "https://kualumni.uz/",
   },
@@ -160,7 +160,7 @@ export const projects: Project[] = [
     year: "2026",
     stack: ["React", "Telegram WebApp API", "JavaScript", "ITCSS Architecture"],
     imageRatio: 16 / 10,
-    image: "/projects/paymex-projects.png",
+    image: "/projects/paymex-projects.webp",
     imageAlt: "PAYMEX Telegram Mini App screenshot",
     githubUrl: "https://github.com/thefarrukhdev/paymex",
     demoUrl: "https://paymex.vercel.app/",
@@ -230,7 +230,7 @@ export const education: EducationEntry[] = [
 
 export const skills: string[] = [
   "TypeScript & JavaScript (ES6+)",
-  "Next.js 15 (App Router, Server Actions)",
+  "Next.js 16 (App Router, Server Actions)",
   "React 19 & React Server Components",
   "Node.js & NestJS Microservices",
   "Python (FastAPI & CLI Tooling)",
@@ -319,7 +319,7 @@ export const about = {
     { text: "Full Stack Software Engineer", strong: true },
     { text: " specializing in " },
     {
-      text: "Next.js 15, TypeScript, Node.js/NestJS, and PostgreSQL",
+      text: "Next.js 16, TypeScript, Node.js/NestJS, and PostgreSQL",
       strong: true,
     },
     {
@@ -331,7 +331,7 @@ export const about = {
     { text: "Full Stack Software Engineer", strong: true },
     { text: " specializing in " },
     {
-      text: "Next.js 15, TypeScript, Node.js/NestJS, and PostgreSQL",
+      text: "Next.js 16, TypeScript, Node.js/NestJS, and PostgreSQL",
       strong: true,
     },
     {
