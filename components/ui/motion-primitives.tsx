@@ -5,26 +5,49 @@ import type { ReactNode } from "react";
 
 import { EASE, useReducedMotion } from "@/lib/motion";
 
+const IN_VIEW_VIEWPORT = { once: true, amount: 0.08 } as const;
+
 export function FadeIn({
   children,
   delay = 0,
   duration = 0.8,
+  y = 12,
+  inView = false,
   className,
 }: {
   children: ReactNode;
   delay?: number;
   duration?: number;
+  y?: number;
+  inView?: boolean;
   className?: string;
 }): ReactNode {
   const reducedMotion = useReducedMotion();
+  const initialState = reducedMotion ? { opacity: 0 } : { opacity: 0, y };
+  const targetState = { opacity: 1, y: 0 };
+  const transition = reducedMotion
+    ? { duration: 0.01 }
+    : { duration, delay, ease: EASE };
+
+  if (inView) {
+    return (
+      <motion.div
+        initial={initialState}
+        whileInView={targetState}
+        viewport={IN_VIEW_VIEWPORT}
+        transition={transition}
+        className={className}
+      >
+        {children}
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
-      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={
-        reducedMotion ? { duration: 0.01 } : { duration, delay, ease: EASE }
-      }
+      initial={initialState}
+      animate={targetState}
+      transition={transition}
       className={className}
     >
       {children}

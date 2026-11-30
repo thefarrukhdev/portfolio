@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { FadeIn } from "@/components/ui/motion-primitives";
 import { cn } from "@/lib/utils";
 
 /**
@@ -68,16 +69,18 @@ export function EditorialAboutSection({
 }: EditorialAboutSectionProps): ReactNode {
   return (
     <section aria-labelledby={id}>
-      <h2
-        id={id}
-        className={cn(
-          "mb-4 text-[22px] font-bold text-[#212529]",
-          headingClassName
-        )}
-      >
-        {title}
-      </h2>
-      {children}
+      <FadeIn duration={0.45} y={10} inView>
+        <h2
+          id={id}
+          className={cn(
+            "mb-4 text-[22px] font-bold text-[#212529]",
+            headingClassName
+          )}
+        >
+          {title}
+        </h2>
+        {children}
+      </FadeIn>
     </section>
   );
 }

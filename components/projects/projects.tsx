@@ -164,10 +164,17 @@ export function ProjectsLightArchive(): ReactNode {
                 key={project.id}
                 className="border-t border-[#eee] last:border-b"
               >
-                <ProjectLightRow
-                  project={project}
-                  priority={groupIndex === 0 && index < 2}
-                />
+                <FadeIn
+                  delay={Math.min(index * 0.06, 0.24)}
+                  duration={0.45}
+                  y={10}
+                  inView
+                >
+                  <ProjectLightRow
+                    project={project}
+                    priority={groupIndex === 0 && index < 2}
+                  />
+                </FadeIn>
               </div>
             ))}
           </div>
@@ -195,7 +202,7 @@ function ProjectLightRow({
           alt={project.imageAlt}
           fill
           sizes="(min-width: 640px) 150px, 120px"
-          className="object-cover"
+          className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
           priority={priority}
         />
       </div>

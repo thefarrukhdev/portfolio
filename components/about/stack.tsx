@@ -143,7 +143,7 @@ export function StackEditorial(): ReactNode {
         {CHIPS.map((chip) => (
           <li
             key={chip.label}
-            className="rounded-[4px] border border-[#eee] bg-white px-3 py-1 text-[14px] font-medium text-black/80"
+            className="rounded-[4px] border border-[#eee] bg-white px-3 py-1 text-[14px] font-medium text-black/80 transition-[border-color,transform,color] duration-200 hover:-translate-y-0.5 hover:border-[#1e90ff]/50 hover:text-[#162232]"
           >
             {chip.label}
           </li>
