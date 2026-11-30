@@ -4,7 +4,7 @@ import { SITE_URL } from "@/lib/config";
 export const siteConfig = {
   name: "Farrukh Jumayev",
   description:
-    "Full Stack Software Engineer specializing in Next.js 15, TypeScript, Node.js, Python, and PostgreSQL. Focused on architecting scalable backend APIs, deterministic data systems, and high-performance web platforms.",
+    "Full Stack Software Engineer specializing in Next.js 16, TypeScript, Node.js, Python, and PostgreSQL. Focused on architecting scalable backend APIs, deterministic data systems, and high-performance web platforms.",
   url: SITE_URL,
   ogImage: "/farrukh.webp",
   creator: "@thefarrukhdev",

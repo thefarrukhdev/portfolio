@@ -238,7 +238,7 @@ function LightHeader({
         <Link
           href="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="focus-ring rounded-sm text-[25px] font-semibold tracking-[-0.01em] text-[#162232] transition-opacity hover:opacity-90"
+          className="focus-ring rounded-sm text-[25px] font-bold tracking-normal text-[#162232] transition-opacity hover:opacity-90"
         >
           {brandName}
         </Link>
