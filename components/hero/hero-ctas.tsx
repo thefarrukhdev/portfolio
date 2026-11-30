@@ -65,7 +65,7 @@ export function LightHeroCtas(): ReactNode {
     <div className="flex flex-wrap items-center gap-[18px]">
       <Link
         href={hero.ctas.primary.href}
-        className="focus-ring inline-flex items-center justify-center rounded-[4.5px] border border-[#1e90ff] bg-[#1e90ff] px-[30px] py-[6.75px] text-[18px] leading-[27px] font-semibold text-white shadow-[0_5px_10px_0_rgba(0,0,0,0.15)] transition-[opacity,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:opacity-95 hover:shadow-[0_8px_16px_0_rgba(30,144,255,0.28)] active:translate-y-0 active:scale-[0.98]"
+        className="focus-ring inline-flex items-center justify-center rounded-[4.5px] border border-[#1e90ff] bg-[#1e90ff] px-[30px] py-[6.75px] text-[18px] leading-[27px] font-semibold text-white shadow-[0_5px_10px_0_rgba(0,0,0,0.15)] transition-opacity duration-150 hover:opacity-90"
       >
         {hero.ctas.primary.label}
       </Link>
@@ -73,7 +73,7 @@ export function LightHeroCtas(): ReactNode {
       <button
         type="button"
         onClick={openContact}
-        className="focus-ring inline-flex cursor-pointer items-center justify-center rounded-[4.5px] border border-[#1e90ff] bg-transparent px-[30px] py-[6.75px] text-[18px] leading-[27px] font-semibold text-[#1e90ff] transition-[opacity,transform,background-color] duration-200 hover:-translate-y-0.5 hover:bg-[#1e90ff]/5 active:translate-y-0 active:scale-[0.98]"
+        className="focus-ring inline-flex cursor-pointer items-center justify-center rounded-[4.5px] border border-[#1e90ff] bg-transparent px-[30px] py-[6.75px] text-[18px] leading-[27px] font-semibold text-[#1e90ff] transition-opacity duration-150 hover:opacity-85"
       >
         Contact
       </button>

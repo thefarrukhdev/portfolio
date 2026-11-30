@@ -159,7 +159,7 @@ export function Hero(): ReactNode {
                         {...(external
                           ? { target: "_blank", rel: "noopener noreferrer" }
                           : {})}
-                        className="focus-ring transition-[opacity,transform] duration-200 hover:-translate-y-0.5 hover:opacity-75"
+                        className="focus-ring transition-opacity duration-150 hover:opacity-80"
                       >
                         <Icon />
                       </a>

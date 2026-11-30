@@ -111,7 +111,7 @@ function LightThemeToggle({
       type="button"
       onClick={(event) => onToggle(event.currentTarget)}
       aria-label="Switch to dark theme"
-      className="focus-ring inline-flex cursor-pointer items-center justify-center rounded-sm p-1 text-black opacity-50 transition-[opacity,transform] duration-200 hover:scale-110 hover:opacity-100 active:scale-95"
+      className="focus-ring inline-flex cursor-pointer items-center justify-center rounded-sm p-1 text-black opacity-50 transition-opacity duration-300 hover:opacity-100"
     >
       <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
     </button>
