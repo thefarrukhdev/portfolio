@@ -6,7 +6,8 @@ import { SkipToContent } from "@/components/layout/skip-to-content";
 import { brandName, contact, hero } from "@/lib/content";
 import { baseMetadata, siteConfig } from "@/lib/metadata";
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist, Geist_Mono, Source_Sans_3 } from "next/font/google";
+import { Fraunces, Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -29,9 +30,30 @@ const fraunces = Fraunces({
   display: "swap",
 });
 
-const sourceSans = Source_Sans_3({
+const sourceSans = localFont({
+  src: [
+    {
+      path: "./fonts/source-sans-pro-300.woff2",
+      weight: "300",
+      style: "normal",
+    },
+    {
+      path: "./fonts/source-sans-pro-400.woff2",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "./fonts/source-sans-pro-600.woff2",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "./fonts/source-sans-pro-700.woff2",
+      weight: "700",
+      style: "normal",
+    },
+  ],
   variable: "--font-source-sans",
-  subsets: ["latin"],
   display: "swap",
 });
 

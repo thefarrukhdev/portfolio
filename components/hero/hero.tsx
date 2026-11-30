@@ -137,7 +137,7 @@ export function Hero(): ReactNode {
 
               <div className="w-full md:w-auto">
                 <FadeIn delay={0.06} duration={0.45} y={10}>
-                  <h1 className="mb-[3px] text-[30px] leading-[1.2] font-semibold tracking-[-0.01em] text-black/85 md:text-[45px]">
+                  <h1 className="mb-[3px] text-[30px] leading-[1.2] font-bold tracking-normal text-black/85 md:text-[45px]">
                     {brandName}
                   </h1>
                   <p className="text-[25px] leading-[1.2] font-normal text-black/50 md:text-[31.5px]">
