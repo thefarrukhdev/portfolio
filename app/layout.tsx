@@ -30,7 +30,6 @@ const fraunces = Fraunces({
 });
 
 const sourceSans = Source_Sans_3({
-  weight: ["300", "400", "600", "700"],
   variable: "--font-source-sans",
   subsets: ["latin"],
   display: "swap",
