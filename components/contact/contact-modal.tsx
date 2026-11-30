@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy, Loader2, Mail, Send, X } from "lucide-react";
+import { Check, Loader2, Send, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -18,7 +18,6 @@ import {
   type ContactSubmitStatus,
 } from "./use-contact-submit";
 import { useIsDarkTheme } from "@/components/ui/use-is-mounted";
-import { contact } from "@/lib/content";
 import { EASE, useReducedMotion } from "@/lib/motion";
 
 const FOCUSABLE_SELECTOR = [
@@ -36,10 +35,8 @@ interface ModalThemeTokens {
   readonly backdropClass: string;
   readonly panelClass: string;
   readonly headerClass: string;
-  readonly showBadge: boolean;
   readonly closeButtonClass: string;
   readonly titleClass: string;
-  readonly subtitleClass: string;
   readonly bodyClass: string;
   readonly labelClass: string;
   readonly inputClass: string;
@@ -48,59 +45,46 @@ interface ModalThemeTokens {
   readonly successIconClass: string;
   readonly successTitleClass: string;
   readonly successSubtitleClass: string;
-  readonly footerClass: string;
-  readonly footerLabelClass: string;
-  readonly copyButtonClass: string;
   readonly panelInitial: { opacity: number; y: number; scale?: number };
   readonly panelAnimate: { opacity: number; y: number; scale?: number };
   readonly panelDuration: number;
 }
 
 const MODAL_THEMES: Record<ThemeVariant, ModalThemeTokens> = {
-  // Light mode: Azimjon-inspired flat editorial card (#fafafc header/footer strips, #1e90ff CTA, crisp 4.5px radii)
   light: {
     backdropClass: "fixed inset-0 bg-[#162232]/25 backdrop-blur-[2px]",
     panelClass:
-      "relative z-10 my-auto w-full max-w-lg overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.12)]",
+      "relative z-10 my-auto w-full max-w-md overflow-hidden rounded-[6px] border border-black/10 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.12)]",
     headerClass:
-      "border-b border-[#eeeeee] bg-[#fafafc] px-6 py-5 pr-14 sm:px-8 sm:py-6 sm:pr-14",
-    showBadge: false,
+      "border-b border-[#eeeeee] bg-[#fafafc] px-6 py-4 pr-12 sm:px-7 sm:py-5",
     closeButtonClass:
-      "focus-ring absolute top-5 right-5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4.5px] text-black/45 opacity-75 transition-all hover:bg-black/5 hover:text-black/85 hover:opacity-100",
+      "focus-ring absolute top-4 right-4 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[4.5px] text-black/45 opacity-75 transition-opacity hover:bg-black/5 hover:text-black/85 hover:opacity-100",
     titleClass:
-      "text-[24px] leading-[1.2] font-semibold tracking-[-0.01em] text-black/85 sm:text-[28px]",
-    subtitleClass: "mt-1.5 text-[15px] leading-[1.5] text-black/60",
-    bodyClass: "px-6 py-6 sm:px-8",
+      "text-[22px] leading-[1.2] font-semibold text-black/85 sm:text-[24px]",
+    bodyClass: "p-6 sm:p-7",
     labelClass: "mb-1.5 block text-[13px] font-semibold text-black/75",
     inputClass:
       "w-full rounded-[4.5px] border border-[#dee2e6] bg-white px-3.5 py-2.5 text-[15px] text-black/85 placeholder:text-black/35 transition-[border-color,box-shadow] focus:border-[#1e90ff] focus:ring-2 focus:ring-[#1e90ff]/20 focus:outline-none",
     errorClass: "text-xs text-red-600",
     submitButtonClass:
-      "focus-ring mt-1 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[4.5px] border border-[#1e90ff] bg-[#1e90ff] px-6 text-[16px] font-semibold text-white shadow-[0_5px_10px_0_rgba(0,0,0,0.15)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none",
+      "focus-ring mt-1 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[4.5px] border border-[#1e90ff] bg-[#1e90ff] px-6 text-[16px] font-semibold text-white shadow-[0_5px_10px_0_rgba(0,0,0,0.15)] transition-opacity duration-150 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none",
     successIconClass:
-      "flex h-14 w-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-600",
-    successTitleClass: "mt-4 text-xl font-semibold text-black/85",
-    successSubtitleClass: "mt-1 max-w-[28ch] text-sm text-black/60",
-    footerClass: "border-t border-[#eeeeee] bg-[#fafafc] px-6 py-4 sm:px-8",
-    footerLabelClass: "text-black/55",
-    copyButtonClass:
-      "focus-ring inline-flex cursor-pointer items-center gap-1.5 rounded-sm font-medium text-[#007bff] hover:text-[#0056b3] hover:underline",
-    panelInitial: { opacity: 0, y: 16 },
+      "flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600",
+    successTitleClass: "mt-3 text-lg font-semibold text-black/85",
+    successSubtitleClass: "mt-1 text-sm text-black/60",
+    panelInitial: { opacity: 0, y: 14 },
     panelAnimate: { opacity: 1, y: 0 },
     panelDuration: 0.25,
   },
-  // Dark mode: glassmorphic rounded card with pill badge & monochrome surface
   dark: {
     backdropClass: "bg-background/80 fixed inset-0 backdrop-blur-md",
     panelClass:
-      "border-foreground/10 bg-background relative z-10 my-auto w-full max-w-lg overflow-hidden rounded-3xl border p-6 shadow-2xl sm:p-8",
-    headerClass: "mb-6 pr-10",
-    showBadge: true,
+      "border-foreground/10 bg-background relative z-10 my-auto w-full max-w-md overflow-hidden rounded-3xl border p-6 shadow-2xl sm:p-7",
+    headerClass: "mb-5 pr-10",
     closeButtonClass:
-      "focus-ring border-foreground/8 text-foreground/60 hover:bg-foreground/5 hover:text-foreground absolute top-5 right-5 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors",
+      "focus-ring border-foreground/8 text-foreground/60 hover:bg-foreground/5 hover:text-foreground absolute top-5 right-5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border transition-colors",
     titleClass:
-      "text-foreground mt-3 text-2xl font-semibold tracking-tight sm:text-3xl",
-    subtitleClass: "text-foreground/65 mt-1.5 text-sm",
+      "text-foreground text-xl font-semibold tracking-tight sm:text-2xl",
     bodyClass: "",
     labelClass: "text-foreground/75 mb-1.5 block text-xs font-medium",
     inputClass:
@@ -109,21 +93,17 @@ const MODAL_THEMES: Record<ThemeVariant, ModalThemeTokens> = {
     submitButtonClass:
       "focus-ring bg-foreground text-background mt-1 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
     successIconClass:
-      "flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-500",
-    successTitleClass: "text-foreground mt-4 text-xl font-medium",
-    successSubtitleClass: "text-foreground/65 mt-1 max-w-[28ch] text-sm",
-    footerClass: "border-foreground/8 mt-6 border-t pt-4",
-    footerLabelClass: "text-foreground/60",
-    copyButtonClass:
-      "focus-ring text-foreground inline-flex cursor-pointer items-center gap-1.5 rounded-md font-medium hover:underline",
+      "flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-500",
+    successTitleClass: "text-foreground mt-3 text-lg font-medium",
+    successSubtitleClass: "text-foreground/65 mt-1 text-sm",
     panelInitial: { opacity: 0, scale: 0.95, y: 15 },
     panelAnimate: { opacity: 1, scale: 1, y: 0 },
-    panelDuration: 0.35,
+    panelDuration: 0.3,
   },
 };
 
 /**
- * Displays the confirmation state after a contact submission succeeds.
+ * Confirmation view shown after a contact form submission succeeds.
  */
 function ContactSuccessView({
   theme,
@@ -140,43 +120,39 @@ function ContactSuccessView({
       }
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: prefersReducedMotion ? 0 : 0.25, ease: EASE }}
-      className="flex flex-col items-center justify-center py-8 text-center"
+      className="flex flex-col items-center justify-center py-6 text-center"
     >
       <div className={theme.successIconClass}>
-        <Check className="h-7 w-7" strokeWidth={2.5} aria-hidden="true" />
+        <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
       </div>
-      <h4 className={theme.successTitleClass}>Xabaringiz yetkazildi!</h4>
+      <h4 className={theme.successTitleClass}>Yuborildi!</h4>
       <p className={theme.successSubtitleClass}>
-        Telegram botimga xabar keldi. Tez orada siz bilan bog&apos;lanaman 🚀
+        Tez orada siz bilan bog&apos;lanaman.
       </p>
     </motion.div>
   );
 }
 
 /**
- * Shared contact form fields parameterized by the active theme's design tokens.
+ * Minimal two-field contact form shared by both Light and Dark modal themes.
  */
 function ContactFormFields({
   theme,
-  nameInputRef,
-  name,
+  emailInputRef,
   email,
   message,
   status,
   errorMessage,
-  onNameChange,
   onEmailChange,
   onMessageChange,
   onSubmit,
 }: {
   theme: ModalThemeTokens;
-  nameInputRef: RefObject<HTMLInputElement | null>;
-  name: string;
+  emailInputRef: RefObject<HTMLInputElement | null>;
   email: string;
   message: string;
   status: ContactSubmitStatus;
   errorMessage: string;
-  onNameChange: (value: string) => void;
   onEmailChange: (value: string) => void;
   onMessageChange: (value: string) => void;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
@@ -184,27 +160,11 @@ function ContactFormFields({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <div>
-        <label htmlFor="contact-name" className={theme.labelClass}>
-          Ismingiz yoki Kompaniya (ixtiyoriy)
-        </label>
-        <input
-          ref={nameInputRef}
-          id="contact-name"
-          name="name"
-          type="text"
-          autoComplete="name"
-          value={name}
-          onChange={(e) => onNameChange(e.target.value)}
-          placeholder="Masalan: Sardor yoki Tech Corp"
-          className={theme.inputClass}
-        />
-      </div>
-
-      <div>
         <label htmlFor="contact-email" className={theme.labelClass}>
-          Email manzilingiz <span className="text-red-500">*</span>
+          Email <span className="text-red-500">*</span>
         </label>
         <input
+          ref={emailInputRef}
           id="contact-email"
           name="email"
           type="email"
@@ -219,7 +179,7 @@ function ContactFormFields({
 
       <div>
         <label htmlFor="contact-message" className={theme.labelClass}>
-          Xabaringiz yoki taklifingiz (ixtiyoriy)
+          Xabar
         </label>
         <textarea
           id="contact-message"
@@ -227,7 +187,7 @@ function ContactFormFields({
           rows={3}
           value={message}
           onChange={(e) => onMessageChange(e.target.value)}
-          placeholder="Qanday loyiha yoki savol haqida gaplashamiz?"
+          placeholder="Qisqacha xabaringiz..."
           className={`${theme.inputClass} resize-none`}
         />
       </div>
@@ -251,7 +211,7 @@ function ContactFormFields({
         ) : (
           <>
             <Send className="h-4 w-4" aria-hidden="true" />
-            Xabarni Yuborish
+            Yuborish
           </>
         )}
       </button>
@@ -260,51 +220,8 @@ function ContactFormFields({
 }
 
 /**
- * Direct email copy row at the bottom of the contact dialog.
- */
-function ContactEmailFooter({
-  theme,
-  copied,
-  onCopyEmail,
-}: {
-  theme: ModalThemeTokens;
-  copied: boolean;
-  onCopyEmail: () => void;
-}): ReactNode {
-  return (
-    <div className={theme.footerClass}>
-      <div
-        className={`${theme.footerLabelClass} flex items-center justify-between gap-3 text-xs`}
-      >
-        <span>Yoki to&apos;g&apos;ridan-to&apos;g&apos;ri email:</span>
-        <button
-          type="button"
-          onClick={onCopyEmail}
-          className={theme.copyButtonClass}
-        >
-          {copied ? (
-            <>
-              <Check
-                className="h-3.5 w-3.5 text-emerald-500"
-                aria-hidden="true"
-              />
-              Nusxalandi!
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              {contact.email}
-            </>
-          )}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Theme-aware contact modal that adopts editorial geometry in light mode
- * and glassmorphic dark UI in dark mode while sharing dialog a11y and state.
+ * Theme-aware minimal contact modal adapting its surface and geometry
+ * between editorial Light Mode and glassmorphic Dark Mode.
  */
 export function ContactModal(): ReactNode {
   const { isOpen, closeContact } = useContact();
@@ -314,27 +231,20 @@ export function ContactModal(): ReactNode {
   const prefersReducedMotion = useReducedMotion();
   const theme = MODAL_THEMES[isDark ? "dark" : "light"];
 
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
-  const [copied, setCopied] = useState(false);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
 
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wasOpenRef = useRef(false);
   const isOpenRef = useRef(false);
 
   const clearTimers = useCallback(() => {
-    if (copyTimerRef.current) {
-      clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = null;
-    }
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
@@ -371,7 +281,6 @@ export function ContactModal(): ReactNode {
       clearTimers();
       resetTimerRef.current = setTimeout(() => {
         resetStatus();
-        setCopied(false);
         resetTimerRef.current = null;
       }, 0);
       return;
@@ -382,7 +291,6 @@ export function ContactModal(): ReactNode {
     clearTimers();
     resetTimerRef.current = setTimeout(() => {
       resetStatus();
-      setCopied(false);
       resetTimerRef.current = null;
     }, 300);
   }, [isOpen, clearTimers, resetStatus]);
@@ -397,7 +305,7 @@ export function ContactModal(): ReactNode {
         : null;
 
     const frameId = requestAnimationFrame(() => {
-      (nameInputRef.current ?? closeButtonRef.current)?.focus({
+      (emailInputRef.current ?? closeButtonRef.current)?.focus({
         preventScroll: true,
       });
     });
@@ -454,22 +362,6 @@ export function ContactModal(): ReactNode {
     };
   }, [isOpen, closeContact]);
 
-  const handleCopyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(contact.email);
-      setCopied(true);
-      if (copyTimerRef.current) {
-        clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = setTimeout(() => {
-        setCopied(false);
-        copyTimerRef.current = null;
-      }, 2000);
-    } catch {
-      // Clipboard API may be denied in non-secure contexts
-    }
-  };
-
   const handleEmailChange = (value: string) => {
     setEmail(value);
     if (status === "error") resetStatus();
@@ -479,10 +371,9 @@ export function ContactModal(): ReactNode {
     e.preventDefault();
     if (!email.trim()) return;
 
-    const ok = await submitContact({ name, email, message });
+    const ok = await submitContact({ email, message });
     if (!ok) return;
 
-    setName("");
     setEmail("");
     setMessage("");
 
@@ -493,7 +384,7 @@ export function ContactModal(): ReactNode {
     closeTimerRef.current = setTimeout(() => {
       closeTimerRef.current = null;
       if (isOpenRef.current) closeContact();
-    }, 2200);
+    }, 2000);
   };
 
   return (
@@ -507,7 +398,7 @@ export function ContactModal(): ReactNode {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
+            transition={{ duration: prefersReducedMotion ? 0 : 0.2 }}
             onClick={closeContact}
             className={theme.backdropClass}
             aria-hidden="true"
@@ -539,21 +430,9 @@ export function ContactModal(): ReactNode {
             </button>
 
             <div className={theme.headerClass}>
-              {theme.showBadge && (
-                <span className="border-foreground/10 bg-foreground/5 text-foreground/80 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium">
-                  <Mail className="h-3.5 w-3.5" aria-hidden="true" /> Aloqaga
-                  chiqish
-                </span>
-              )}
               <h3 id="contact-modal-title" className={theme.titleClass}>
-                Keling, birga ishlaymiz!
+                Bog&apos;lanish
               </h3>
-              <p className={theme.subtitleClass}>
-                Loyihangiz bormi yoki shunchaki fikr almashmoqchimisiz?
-                Ma&apos;lumotingizni qoldiring, xabar
-                to&apos;g&apos;ridan-to&apos;g&apos;ri Telegramimga yetib
-                boradi.
-              </p>
             </div>
 
             <div className={theme.bodyClass}>
@@ -565,25 +444,17 @@ export function ContactModal(): ReactNode {
               ) : (
                 <ContactFormFields
                   theme={theme}
-                  nameInputRef={nameInputRef}
-                  name={name}
+                  emailInputRef={emailInputRef}
                   email={email}
                   message={message}
                   status={status}
                   errorMessage={errorMessage}
-                  onNameChange={setName}
                   onEmailChange={handleEmailChange}
                   onMessageChange={setMessage}
                   onSubmit={handleSubmit}
                 />
               )}
             </div>
-
-            <ContactEmailFooter
-              theme={theme}
-              copied={copied}
-              onCopyEmail={handleCopyEmail}
-            />
           </motion.div>
         </div>
       )}
