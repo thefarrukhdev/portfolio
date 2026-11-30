@@ -1,27 +1,49 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+    <!-- Dark mode: dark background, white letter -->
+    <linearGradient id="bg-dark" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#18181b"/>
       <stop offset="100%" stop-color="#09090b"/>
     </linearGradient>
-    <linearGradient id="letter" x1="38" y1="32" x2="92" y2="96" gradientUnits="userSpaceOnUse">
+    <!-- Light mode: white background, dark letter -->
+    <linearGradient id="bg-light" x1="0" y1="0" x2="128" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f4f4f5"/>
+    </linearGradient>
+    <linearGradient id="letter-dark" x1="38" y1="32" x2="92" y2="96" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#ffffff"/>
       <stop offset="100%" stop-color="#e4e4e7"/>
     </linearGradient>
+    <linearGradient id="letter-light" x1="38" y1="32" x2="92" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#18181b"/>
+      <stop offset="100%" stop-color="#3f3f46"/>
+    </linearGradient>
   </defs>
 
+  <style>
+    .bg { fill: url(#bg-dark); }
+    .bg-stroke { stroke: #27272a; }
+    .letter { fill: url(#letter-dark); }
+    .dot { fill: #1e90ff; }
+    @media (prefers-color-scheme: light) {
+      .bg { fill: url(#bg-light); }
+      .bg-stroke { stroke: #e4e4e7; }
+      .letter { fill: url(#letter-light); }
+    }
+  </style>
+
   <!-- Background Squircle -->
-  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
-  <rect x="1" y="1" width="126" height="126" rx="27" stroke="#27272a" stroke-width="2" stroke-opacity="0.8"/>
+  <rect width="128" height="128" rx="28" class="bg"/>
+  <rect x="1" y="1" width="126" height="126" rx="27" class="bg-stroke" stroke-width="2" stroke-opacity="0.8" fill="none"/>
 
   <!-- Monogram F -->
   <!-- Vertical Stem -->
-  <rect x="38" y="32" width="16" height="64" rx="4" fill="url(#letter)"/>
+  <rect x="38" y="32" width="16" height="64" rx="4" class="letter"/>
   <!-- Top Arm -->
-  <rect x="38" y="32" width="54" height="15" rx="4" fill="url(#letter)"/>
+  <rect x="38" y="32" width="54" height="15" rx="4" class="letter"/>
   <!-- Middle Arm -->
-  <rect x="38" y="58" width="40" height="14" rx="4" fill="url(#letter)"/>
-  
-  <!-- Modern Accent Dot (Electric Blue) -->
-  <circle cx="88" cy="90" r="6.5" fill="#3b82f6"/>
+  <rect x="38" y="58" width="40" height="14" rx="4" class="letter"/>
+
+  <!-- Accent Dot -->
+  <circle cx="88" cy="90" r="6.5" class="dot"/>
 </svg>
