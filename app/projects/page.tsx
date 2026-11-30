@@ -34,38 +34,40 @@ export default function ProjectsPage(): ReactNode {
             </div>
 
             <aside className="md:sticky md:top-[110px]">
-              <h2 className="mb-[15px] text-[18px] font-bold tracking-[1px] text-[#212529]">
-                Let&rsquo;s Connect
-              </h2>
-              <p className="text-[18px] leading-[1.5] tracking-[0.4px] text-black/75">
-                Open to engineering collaborations and opportunities. Reach out
-                via{" "}
-                <a
-                  href={contact.socials.email}
-                  className={EDITORIAL_LINK_CLASS}
-                >
-                  Email
-                </a>
-                ,{" "}
-                <a
-                  href={contact.socials.github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={EDITORIAL_LINK_CLASS}
-                >
-                  GitHub
-                </a>
-                ,{" "}
-                <a
-                  href={contact.socials.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={EDITORIAL_LINK_CLASS}
-                >
-                  LinkedIn
-                </a>
-                , or the <LightConnectTrigger />.
-              </p>
+              <FadeIn delay={0.12} duration={0.45} y={10}>
+                <h2 className="mb-[15px] text-[18px] font-bold tracking-[1px] text-[#212529]">
+                  Let&rsquo;s Connect
+                </h2>
+                <p className="text-[18px] leading-[1.5] tracking-[0.4px] text-black/75">
+                  Open to engineering collaborations and opportunities. Reach
+                  out via{" "}
+                  <a
+                    href={contact.socials.email}
+                    className={EDITORIAL_LINK_CLASS}
+                  >
+                    Email
+                  </a>
+                  ,{" "}
+                  <a
+                    href={contact.socials.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EDITORIAL_LINK_CLASS}
+                  >
+                    GitHub
+                  </a>
+                  ,{" "}
+                  <a
+                    href={contact.socials.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={EDITORIAL_LINK_CLASS}
+                  >
+                    LinkedIn
+                  </a>
+                  , or the <LightConnectTrigger />.
+                </p>
+              </FadeIn>
             </aside>
           </div>
         </section>

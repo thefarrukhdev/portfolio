@@ -120,23 +120,36 @@ export function Hero(): ReactNode {
         <div className="mx-auto w-full max-w-[1040px] px-5 py-8 md:px-10">
           <div className="max-w-[700px]">
             <div className="mb-[35px] flex flex-wrap items-center">
-              <Image
-                src={hero.portrait.src}
-                alt={hero.portrait.alt}
-                width={140}
-                height={140}
-                priority
-                className="mb-[15px] h-[100px] w-[100px] shrink-0 rounded-full object-cover md:mr-[40px] md:mb-0 md:h-[140px] md:w-[140px]"
-              />
+              <FadeIn
+                duration={0.45}
+                y={10}
+                className="mb-[15px] shrink-0 md:mr-[40px] md:mb-0"
+              >
+                <Image
+                  src={hero.portrait.src}
+                  alt={hero.portrait.alt}
+                  width={140}
+                  height={140}
+                  priority
+                  className="h-[100px] w-[100px] rounded-full object-cover md:h-[140px] md:w-[140px]"
+                />
+              </FadeIn>
 
               <div className="w-full md:w-auto">
-                <h1 className="mb-[3px] text-[30px] leading-[1.2] font-semibold tracking-[-0.01em] text-black/85 md:text-[45px]">
-                  {brandName}
-                </h1>
-                <p className="text-[25px] leading-[1.2] font-normal text-black/50 md:text-[31.5px]">
-                  {contact.role}
-                </p>
-                <div className="mt-[15px] flex items-center gap-[15px] text-black">
+                <FadeIn delay={0.06} duration={0.45} y={10}>
+                  <h1 className="mb-[3px] text-[30px] leading-[1.2] font-semibold tracking-[-0.01em] text-black/85 md:text-[45px]">
+                    {brandName}
+                  </h1>
+                  <p className="text-[25px] leading-[1.2] font-normal text-black/50 md:text-[31.5px]">
+                    {contact.role}
+                  </p>
+                </FadeIn>
+                <FadeIn
+                  delay={0.12}
+                  duration={0.45}
+                  y={8}
+                  className="mt-[15px] flex items-center gap-[15px] text-black"
+                >
                   {LIGHT_SOCIALS.map(
                     ({ href, label, icon: Icon, external }) => (
                       <a
@@ -146,21 +159,25 @@ export function Hero(): ReactNode {
                         {...(external
                           ? { target: "_blank", rel: "noopener noreferrer" }
                           : {})}
-                        className="focus-ring transition-opacity hover:opacity-90"
+                        className="focus-ring transition-[opacity,transform] duration-200 hover:-translate-y-0.5 hover:opacity-75"
                       >
                         <Icon />
                       </a>
                     )
                   )}
-                </div>
+                </FadeIn>
               </div>
             </div>
 
-            <p className="mb-[18px] text-[20px] leading-[1.5] tracking-[0.4px] text-black/75">
-              {hero.shortTagline}
-            </p>
+            <FadeIn delay={0.18} duration={0.45} y={10}>
+              <p className="mb-[18px] text-[20px] leading-[1.5] tracking-[0.4px] text-black/75">
+                {hero.shortTagline}
+              </p>
+            </FadeIn>
 
-            <LightHeroCtas />
+            <FadeIn delay={0.24} duration={0.45} y={10}>
+              <LightHeroCtas />
+            </FadeIn>
           </div>
         </div>
       </section>

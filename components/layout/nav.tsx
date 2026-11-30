@@ -1,7 +1,7 @@
 "use client";
 
 import { Moon, Sun } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,7 +16,7 @@ import {
 
 import { useIsDarkTheme, useIsMounted } from "@/components/ui/use-is-mounted";
 import { brandName, navItems, type NavItem } from "@/lib/content";
-import { useReducedMotion } from "@/lib/motion";
+import { EASE, useReducedMotion } from "@/lib/motion";
 
 function isNavItemActive(item: NavItem, pathname: string): boolean {
   return item.href === "/"
@@ -111,7 +111,7 @@ function LightThemeToggle({
       type="button"
       onClick={(event) => onToggle(event.currentTarget)}
       aria-label="Switch to dark theme"
-      className="focus-ring inline-flex cursor-pointer items-center justify-center rounded-sm p-1 text-black opacity-50 transition-opacity duration-300 hover:opacity-100"
+      className="focus-ring inline-flex cursor-pointer items-center justify-center rounded-sm p-1 text-black opacity-50 transition-[opacity,transform] duration-200 hover:scale-110 hover:opacity-100 active:scale-95"
     >
       <Moon className="h-[18px] w-[18px]" aria-hidden="true" />
     </button>
@@ -164,10 +164,12 @@ function NavThemeToggle({
 function LightHeader({
   pathname,
   activeIndex,
+  prefersReducedMotion,
   onThemeToggle,
 }: {
   pathname: string;
   activeIndex: number;
+  prefersReducedMotion: boolean;
   onThemeToggle: (buttonEl: HTMLButtonElement) => void;
 }): ReactNode {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -220,7 +222,12 @@ function LightHeader({
   };
 
   return (
-    <header
+    <motion.header
+      initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        prefersReducedMotion ? { duration: 0 } : { duration: 0.4, ease: EASE }
+      }
       className={`fixed top-0 left-0 z-50 block w-full transition-[background-color,box-shadow] duration-300 dark:hidden ${
         isScrolled || mobileMenuOpen
           ? "bg-white shadow-[0_3px_8px_0_rgba(0,0,0,0.05)]"
@@ -285,27 +292,39 @@ function LightHeader({
         </div>
       </div>
 
-      {mobileMenuOpen ? (
-        <nav
-          id="light-mobile-nav"
-          aria-label="Mobile"
-          className="border-t border-[#eee] bg-white px-5 py-4 sm:hidden"
-        >
-          <ul className="flex flex-col gap-3">
-            {navItems.map((item, index) => (
-              <li key={item.href}>
-                <SiteNavLink
-                  item={item}
-                  isActive={index === activeIndex}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`block py-1 ${lightNavLinkClass(index === activeIndex)}`}
-                />
-              </li>
-            ))}
-          </ul>
-        </nav>
-      ) : null}
-    </header>
+      <AnimatePresence>
+        {mobileMenuOpen ? (
+          <motion.nav
+            id="light-mobile-nav"
+            aria-label="Mobile"
+            initial={
+              prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
+            }
+            animate={{ opacity: 1, y: 0 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0.01 }
+                : { duration: 0.2, ease: EASE }
+            }
+            className="border-t border-[#eee] bg-white px-5 py-4 sm:hidden"
+          >
+            <ul className="flex flex-col gap-3">
+              {navItems.map((item, index) => (
+                <li key={item.href}>
+                  <SiteNavLink
+                    item={item}
+                    isActive={index === activeIndex}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={`block py-1 ${lightNavLinkClass(index === activeIndex)}`}
+                  />
+                </li>
+              ))}
+            </ul>
+          </motion.nav>
+        ) : null}
+      </AnimatePresence>
+    </motion.header>
   );
 }
 
@@ -456,6 +475,7 @@ export function Nav(): ReactNode {
       <LightHeader
         pathname={pathname}
         activeIndex={activeIndex}
+        prefersReducedMotion={prefersReducedMotion}
         onThemeToggle={handleThemeToggle}
       />
       <DarkPillNav

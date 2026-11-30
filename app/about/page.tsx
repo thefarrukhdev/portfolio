@@ -96,50 +96,61 @@ export default function AboutPage(): ReactNode {
         <section className="mx-auto w-full max-w-[1040px] px-5 py-10 pb-16 md:px-10">
           <article className="mx-auto max-w-[680px]">
             <div className="space-y-[30px] text-[18px] leading-[1.5] tracking-[0.4px] text-black/75">
-              <BioParagraph
-                segments={about.introLight}
-                strongClassName="font-bold text-black/85"
-              />
-
-              {firstParagraph ? (
+              <FadeIn
+                delay={0.05}
+                duration={0.45}
+                y={10}
+                className="space-y-[30px]"
+              >
                 <BioParagraph
-                  segments={firstParagraph}
+                  segments={about.introLight}
                   strongClassName="font-bold text-black/85"
                 />
-              ) : null}
 
-              <figure>
-                <div className="relative mx-auto aspect-[16/10] w-full overflow-hidden bg-[#fafafc]">
-                  <Image
-                    src={about.figure.src}
-                    alt={about.figure.alt}
-                    fill
-                    sizes="(min-width: 768px) 680px, 100vw"
-                    className="object-cover object-[50%_20%]"
-                    priority
+                {firstParagraph ? (
+                  <BioParagraph
+                    segments={firstParagraph}
+                    strongClassName="font-bold text-black/85"
                   />
-                </div>
-                <figcaption className="pt-3 text-center text-[15px] leading-[18px] text-[#79828B]">
-                  {about.figure.caption}
-                </figcaption>
-              </figure>
+                ) : null}
+              </FadeIn>
 
-              {remainingParagraphs.map((segments, index) => (
-                <BioParagraph
-                  key={index}
-                  segments={segments}
-                  strongClassName="font-bold text-black/85"
-                />
-              ))}
+              <FadeIn delay={0.12} duration={0.5} y={12}>
+                <figure>
+                  <div className="relative mx-auto aspect-[16/10] w-full overflow-hidden bg-[#fafafc]">
+                    <Image
+                      src={about.figure.src}
+                      alt={about.figure.alt}
+                      fill
+                      sizes="(min-width: 768px) 680px, 100vw"
+                      className="object-cover object-[50%_20%]"
+                      priority
+                    />
+                  </div>
+                  <figcaption className="pt-3 text-center text-[15px] leading-[18px] text-[#79828B]">
+                    {about.figure.caption}
+                  </figcaption>
+                </figure>
+              </FadeIn>
 
-              {resumeLink && githubLink && linkedinLink ? (
-                <p>
-                  You can review my{" "}
-                  <AboutLinkAnchor link={resumeLink} label="resume (PDF)" />,
-                  explore my code on <AboutLinkAnchor link={githubLink} />, or
-                  connect on <AboutLinkAnchor link={linkedinLink} />.
-                </p>
-              ) : null}
+              <FadeIn duration={0.45} y={10} inView className="space-y-[30px]">
+                {remainingParagraphs.map((segments, index) => (
+                  <BioParagraph
+                    key={index}
+                    segments={segments}
+                    strongClassName="font-bold text-black/85"
+                  />
+                ))}
+
+                {resumeLink && githubLink && linkedinLink ? (
+                  <p>
+                    You can review my{" "}
+                    <AboutLinkAnchor link={resumeLink} label="resume (PDF)" />,
+                    explore my code on <AboutLinkAnchor link={githubLink} />, or
+                    connect on <AboutLinkAnchor link={linkedinLink} />.
+                  </p>
+                ) : null}
+              </FadeIn>
             </div>
 
             <div className="mt-14 space-y-12">
@@ -148,12 +159,14 @@ export default function AboutPage(): ReactNode {
               <SkillsEditorial />
               <StackEditorial />
 
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#eee] pt-8">
-                <p className="text-[16px] text-black/65">
-                  {about.closingPrompt}
-                </p>
-                <AboutLinksList links={about.links} />
-              </div>
+              <FadeIn duration={0.45} y={8} inView>
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#eee] pt-8">
+                  <p className="text-[16px] text-black/65">
+                    {about.closingPrompt}
+                  </p>
+                  <AboutLinksList links={about.links} />
+                </div>
+              </FadeIn>
             </div>
           </article>
         </section>
