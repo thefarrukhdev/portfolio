@@ -100,7 +100,7 @@ export default async function OgImage() {
               maxWidth: "580px",
             }}
           >
-            Building fast, reliable software and scalable web systems.
+            Booking, career and company platforms, live in production.
           </div>
 
           {/* Tech tags */}
@@ -150,7 +150,7 @@ export default async function OgImage() {
           }}
         >
           {/* <img> is intentional inside ImageResponse — Next.js Image not supported here */}
-          { }
+          {}
           <img
             src="https://thefarrukhdev.vercel.app/farrukh.webp"
             width={200}

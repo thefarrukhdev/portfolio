@@ -170,7 +170,7 @@ export function Hero(): ReactNode {
             </div>
 
             <FadeIn delay={0.18} duration={0.45} y={10}>
-              <p className="mb-[18px] text-[20px] leading-[1.5] tracking-[0.4px] text-black/75">
+              <p className="mb-[24px] max-w-[52ch] text-[20px] leading-[1.5] tracking-[0.4px] text-black/75">
                 {hero.shortTagline}
               </p>
             </FadeIn>

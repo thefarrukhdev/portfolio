@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { projects } from "@/lib/content";
+
 import {
   cyrb53,
   detectSocialAndInApp,
@@ -295,7 +297,7 @@ export function VisitorTracker(): null {
             sendEvent("💼 LinkedIn profilingiz havolasini ochdi", { href });
           } else if (href.includes("github.com")) {
             sendEvent("🐙 GitHub profilingiz havolasini ochdi", { href });
-          } else if (href.includes("safaar") || href.includes("bunkerstroy")) {
+          } else if (projects.some((project) => project.liveUrl === href)) {
             sendEvent(`🚀 Loyiha demo havolasini ochdi: ${text || href}`, {
               href,
             });

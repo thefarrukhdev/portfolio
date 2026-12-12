@@ -6,7 +6,7 @@ import { Education, EducationEditorial } from "@/components/about/education";
 import { Experience, ExperienceEditorial } from "@/components/about/experience";
 import { PolaroidStrip } from "@/components/about/polaroid-strip";
 import { Skills, SkillsEditorial } from "@/components/about/skills";
-import { Stack, StackEditorial } from "@/components/about/stack";
+import { Stack } from "@/components/about/stack";
 import { ContactCard } from "@/components/contact/contact-card";
 import { EditorialPageBanner } from "@/components/layout/editorial-page-banner";
 import { FadeIn } from "@/components/ui/motion-primitives";
@@ -15,7 +15,8 @@ import { createMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = createMetadata({
   title: "About",
-  description: "About me, background, and how to get in touch.",
+  description:
+    "Full stack software engineer from Uzbekistan: experience, education and skills.",
   path: "/about",
 });
 
@@ -44,14 +45,7 @@ function BioParagraph({
   );
 }
 
-function AboutLinkAnchor({
-  link,
-  label,
-}: {
-  link: AboutLink;
-  label?: string | undefined;
-}): ReactNode {
-  const text = label ?? link.label;
+function AboutLinkAnchor({ link }: { link: AboutLink }): ReactNode {
   if (link.external) {
     return (
       <a
@@ -60,13 +54,13 @@ function AboutLinkAnchor({
         rel="noopener noreferrer"
         className={EDITORIAL_LINK_CLASS}
       >
-        {text}
+        {link.label}
       </a>
     );
   }
   return (
     <Link href={link.href} className={EDITORIAL_LINK_CLASS}>
-      {text}
+      {link.label}
     </Link>
   );
 }
@@ -83,9 +77,6 @@ function AboutLinksList({ links }: { links: readonly AboutLink[] }): ReactNode {
 
 export default function AboutPage(): ReactNode {
   const [firstParagraph, ...remainingParagraphs] = about.paragraphs;
-  const resumeLink = about.links.find((link) => link.label === "Resume");
-  const githubLink = about.links.find((link) => link.label === "GitHub");
-  const linkedinLink = about.links.find((link) => link.label === "LinkedIn");
 
   return (
     <main id="main-content" className="flex flex-1 flex-col">
@@ -102,11 +93,6 @@ export default function AboutPage(): ReactNode {
                 y={10}
                 className="space-y-[30px]"
               >
-                <BioParagraph
-                  segments={about.introLight}
-                  strongClassName="font-bold text-black/85"
-                />
-
                 {firstParagraph ? (
                   <BioParagraph
                     segments={firstParagraph}
@@ -127,9 +113,6 @@ export default function AboutPage(): ReactNode {
                       priority
                     />
                   </div>
-                  <figcaption className="pt-3 text-center text-[15px] leading-[18px] text-[#79828B]">
-                    {about.figure.caption}
-                  </figcaption>
                 </figure>
               </FadeIn>
 
@@ -141,15 +124,6 @@ export default function AboutPage(): ReactNode {
                     strongClassName="font-bold text-black/85"
                   />
                 ))}
-
-                {resumeLink && githubLink && linkedinLink ? (
-                  <p>
-                    You can review my{" "}
-                    <AboutLinkAnchor link={resumeLink} label="resume (PDF)" />,
-                    explore my code on <AboutLinkAnchor link={githubLink} />, or
-                    connect on <AboutLinkAnchor link={linkedinLink} />.
-                  </p>
-                ) : null}
               </FadeIn>
             </div>
 
@@ -157,10 +131,9 @@ export default function AboutPage(): ReactNode {
               <ExperienceEditorial />
               <EducationEditorial />
               <SkillsEditorial />
-              <StackEditorial />
 
               <FadeIn duration={0.45} y={8} inView>
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#eee] pt-8">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <p className="text-[16px] text-black/65">
                     {about.closingPrompt}
                   </p>
@@ -189,10 +162,6 @@ export default function AboutPage(): ReactNode {
                 .
               </h1>
               <div className="text-foreground/75 mt-8 space-y-6 text-[17px] leading-[1.7] tracking-tight sm:text-[18px]">
-                <BioParagraph
-                  segments={about.introDark}
-                  strongClassName="font-semibold text-foreground"
-                />
                 {about.paragraphs.map((segments, index) => (
                   <BioParagraph
                     key={index}

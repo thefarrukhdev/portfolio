@@ -77,6 +77,15 @@ export function LightHeroCtas(): ReactNode {
       >
         Contact
       </button>
+
+      <a
+        href={hero.ctas.resume.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="focus-ring rounded-sm text-[18px] leading-[27px] font-semibold text-[#0069d9] transition-opacity duration-150 hover:opacity-80"
+      >
+        {hero.ctas.resume.label}
+      </a>
     </div>
   );
 }

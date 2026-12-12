@@ -1,8 +1,7 @@
 "use client";
 
-import { Github, Linkedin, Mail, type LucideIcon } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ContactCardCtas } from "./contact-card-ctas";
@@ -19,17 +18,20 @@ const ShaderFlow = dynamic(
 const CARD_FADE_MASK =
   "radial-gradient(ellipse 90% 110% at 50% 50%, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 40%, rgba(0,0,0,0.7) 70%, rgba(0,0,0,0.4) 90%, rgba(0,0,0,0.15) 100%)";
 
-interface SocialItem {
-  readonly href: string;
-  readonly label: string;
-  readonly icon: LucideIcon;
-}
-
-const SOCIAL_ITEMS: readonly SocialItem[] = [
-  { href: contact.socials.email, label: "Email", icon: Mail },
-  { href: contact.socials.linkedin, label: "LinkedIn", icon: Linkedin },
-  { href: contact.socials.github, label: "GitHub", icon: Github },
-];
+const CONTACT_LINKS = [
+  { label: "Email", value: contact.email, href: contact.socials.email },
+  {
+    label: "Telegram",
+    value: "@Farrukh_Djumayev",
+    href: contact.socials.telegram,
+  },
+  {
+    label: "LinkedIn",
+    value: "farrukhdjumayev",
+    href: contact.socials.linkedin,
+  },
+  { label: "GitHub", value: "thefarrukhdev", href: contact.socials.github },
+] as const;
 
 function DarkShaderFlow(): ReactNode {
   const isDark = useIsDarkTheme();
@@ -68,55 +70,41 @@ export function ContactCard(): ReactNode {
                 <ContactCardCtas />
               </div>
 
-              <div className="border-foreground/8 bg-background flex flex-col items-center justify-center gap-6 rounded-[1.1rem] border p-6 sm:p-8">
-                <div className="flex items-center gap-3 opacity-75">
-                  {SOCIAL_ITEMS.map((item) => (
-                    <SocialIcon
-                      key={item.label}
-                      href={item.href}
-                      label={item.label}
-                      icon={item.icon}
-                    />
+              <div className="border-foreground/8 bg-background flex flex-col justify-between gap-6 rounded-[1.1rem] border p-5 sm:p-6">
+                <ul className="divide-foreground/8 divide-y">
+                  {CONTACT_LINKS.map((item) => (
+                    <li key={item.label}>
+                      <a
+                        href={item.href}
+                        {...(item.href.startsWith("http")
+                          ? { target: "_blank", rel: "noopener noreferrer" }
+                          : {})}
+                        className="focus-ring group flex items-center justify-between gap-4 rounded-sm py-3.5"
+                      >
+                        <span className="min-w-0">
+                          <span className="text-foreground/60 block text-[13px] tracking-tight">
+                            {item.label}
+                          </span>
+                          <span className="text-foreground block truncate text-[16px] tracking-tight">
+                            {item.value}
+                          </span>
+                        </span>
+                        <ArrowUpRight
+                          className="text-foreground/50 group-hover:text-foreground h-4 w-4 shrink-0 transition-colors"
+                          aria-hidden="true"
+                        />
+                      </a>
+                    </li>
                   ))}
-                </div>
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <p className="text-foreground/70 text-[13px] tracking-tight">
-                    {contact.copyright}
-                  </p>
-                  <p className="text-foreground/45 text-[12px] tracking-tight">
-                    {contact.role}
-                  </p>
-                </div>
+                </ul>
+                <p className="text-foreground/60 text-[13px] tracking-tight">
+                  {contact.copyright}
+                </p>
               </div>
             </div>
           </div>
         </div>
       </FadeIn>
     </section>
-  );
-}
-
-function SocialIcon({
-  href,
-  label,
-  icon: Icon,
-}: {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-}): ReactNode {
-  const isExternal = href.startsWith("http");
-  const props = isExternal
-    ? { target: "_blank", rel: "noopener noreferrer" }
-    : {};
-  return (
-    <Link
-      href={href}
-      aria-label={label}
-      className="border-foreground/8 hover:border-foreground/15 focus-ring bg-background text-foreground/70 hover:text-foreground hover:bg-foreground/4 inline-flex h-11 w-11 items-center justify-center rounded-xl border transition-colors"
-      {...props}
-    >
-      <Icon className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-    </Link>
   );
 }

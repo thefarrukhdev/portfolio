@@ -18,7 +18,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const rawBody: unknown = await req.json().catch(() => null);
     if (!isPlainObject(rawBody)) {
       return NextResponse.json(
-        { ok: false, error: "Email manzili kiritilishi shart." },
+        { ok: false, error: "Please enter your email address." },
         { status: 400 }
       );
     }
@@ -27,14 +27,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       typeof rawBody.email === "string" ? rawBody.email.trim() : "";
     if (!rawEmail) {
       return NextResponse.json(
-        { ok: false, error: "Email manzili kiritilishi shart." },
+        { ok: false, error: "Please enter your email address." },
         { status: 400 }
       );
     }
 
     if (rawEmail.length > MAX_EMAIL_LENGTH || !EMAIL_REGEX.test(rawEmail)) {
       return NextResponse.json(
-        { ok: false, error: "Yaroqsiz email formati." },
+        { ok: false, error: "This email address doesn't look right." },
         { status: 400 }
       );
     }
@@ -76,19 +76,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (!result.success) {
       console.error("[Contact-API] Telegram error:", result.error);
       return NextResponse.json(
-        { ok: false, error: "Xabarni yetkazishda xatolik yuz berdi." },
+        { ok: false, error: "The message was not sent. Please try again." },
         { status: 500 }
       );
     }
 
     return NextResponse.json({
       ok: true,
-      message: "Xabaringiz muvaffaqiyatli qabul qilindi!",
+      message: "Message received.",
     });
   } catch (error: unknown) {
     console.error("[Contact-API] Exception:", error);
     return NextResponse.json(
-      { ok: false, error: "Serverda kutilmagan xatolik." },
+      { ok: false, error: "Something went wrong. Please try again." },
       { status: 500 }
     );
   }

@@ -13,91 +13,18 @@ import { projects as PROJECTS, type Project } from "@/lib/content";
 const EDITORIAL_LINK_CLASS =
   "focus-ring rounded-sm text-[#007bff] transition-opacity hover:text-[#0056b3] hover:opacity-90";
 
-export type ProjectsProps = {
-  withHeadline?: boolean;
-  viewMoreVisible?: boolean;
-};
-
-export function Projects({
-  withHeadline = false,
-  viewMoreVisible = false,
-}: ProjectsProps): ReactNode {
-  const items = viewMoreVisible ? PROJECTS.slice(0, 4) : PROJECTS;
-
+export function Projects(): ReactNode {
   return (
     <section className="relative hidden w-full dark:block">
       <div className="mx-auto w-full max-w-275 px-6 sm:px-10">
-        {withHeadline ? (
-          <FadeIn className="flex flex-col items-center gap-5 pt-12 pb-10 text-center sm:pt-20 sm:pb-14">
-            <h2 className="text-foreground font-serif text-[2.5rem] leading-[1.05] font-medium tracking-tight md:text-[3rem] lg:text-[3.5rem]">
-              My projects
-            </h2>
-            <p className="text-foreground/65 max-w-[33ch] text-[18px] leading-[1.45] tracking-tight sm:text-[20px]">
-              Real-world projects built with modern technologies — from
-              university platforms to reusable component libraries.
-            </p>
-          </FadeIn>
-        ) : null}
-
         <div className="columns-1 gap-6 md:columns-2 md:gap-7">
-          {items.map((project, index) => (
+          {PROJECTS.map((project, index) => (
             <ProjectCard key={project.id} project={project} index={index} />
           ))}
         </div>
-
-        {viewMoreVisible ? (
-          <div className="mt-12 flex justify-center sm:mt-16">
-            <Link
-              href="/projects"
-              className="border-foreground/8 focus-ring group bg-background text-foreground hover:bg-foreground/5 inline-flex cursor-pointer items-center gap-2 rounded-xl border px-5 py-2.5 text-sm font-medium transition-colors"
-            >
-              View all projects
-              <ArrowRight
-                className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
-            </Link>
-          </div>
-        ) : null}
       </div>
     </section>
   );
-}
-
-function parseProjectMeta(meta: string): { year: string; shortStack: string } {
-  const yearMatch = meta.match(/(?:,\s*)?\b(20\d{2})\b\s*$/);
-  const year = yearMatch?.[1] ?? "Recent";
-  const rawStack =
-    yearMatch && yearMatch.index !== undefined
-      ? meta.slice(0, yearMatch.index).replace(/,\s*$/, "").trim()
-      : meta;
-  const parts = rawStack
-    .split("·")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const shortStack =
-    parts.length > 0 ? parts.slice(0, 3).join(" · ") : rawStack || meta;
-  return { year, shortStack };
-}
-
-function getProjectDisplayMeta(project: Project): {
-  year: string;
-  shortStack: string;
-} {
-  if (project.year && project.stack && project.stack.length > 0) {
-    return {
-      year: project.year,
-      shortStack: project.stack.slice(0, 3).join(" · "),
-    };
-  }
-  const parsed = parseProjectMeta(project.meta);
-  return {
-    year: project.year ?? parsed.year,
-    shortStack:
-      project.stack && project.stack.length > 0
-        ? project.stack.slice(0, 3).join(" · ")
-        : parsed.shortStack,
-  };
 }
 
 function groupProjectsByYear(
@@ -106,25 +33,18 @@ function groupProjectsByYear(
   const groups = new Map<string, Project[]>();
 
   for (const project of items) {
-    const { year } = getProjectDisplayMeta(project);
-    const existing = groups.get(year);
+    const existing = groups.get(project.year);
     if (existing) {
       existing.push(project);
     } else {
-      groups.set(year, [project]);
+      groups.set(project.year, [project]);
     }
   }
 
-  return Array.from(groups.entries())
-    .sort(([a], [b]) => {
-      const numA = Number(a);
-      const numB = Number(b);
-      if (!Number.isNaN(numA) && !Number.isNaN(numB)) return numB - numA;
-      if (!Number.isNaN(numA)) return 1;
-      if (!Number.isNaN(numB)) return -1;
-      return a.localeCompare(b);
-    })
-    .map(([year, groupItems]) => ({ year, items: groupItems }));
+  return Array.from(groups, ([year, groupItems]) => ({
+    year,
+    items: groupItems,
+  })).sort((a, b) => Number(b.year) - Number(a.year));
 }
 
 export function LightConnectTrigger(): ReactNode {
@@ -191,15 +111,15 @@ function ProjectLightRow({
   project: Project;
   priority: boolean;
 }): ReactNode {
-  const { shortStack } = getProjectDisplayMeta(project);
-  const href = project.demoUrl ?? project.githubUrl;
-
-  const content = (
-    <>
+  return (
+    <Link
+      href={`/projects/${project.id}`}
+      className="focus-ring group relative flex items-center py-[20px] pr-[32px] transition-all duration-300 before:pointer-events-none before:absolute before:inset-0 before:opacity-0 before:shadow-[0_10px_20px_0_rgba(0,0,0,0.075)] before:transition-opacity before:duration-300 before:content-[''] hover:before:opacity-100"
+    >
       <div className="relative mr-[20px] aspect-[16/10] w-[120px] shrink-0 overflow-hidden bg-[#fafafc] sm:w-[150px]">
         <Image
-          src={project.image}
-          alt={project.imageAlt}
+          src={project.cover.src}
+          alt={project.cover.alt}
           fill
           sizes="(min-width: 640px) 150px, 120px"
           className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
@@ -208,37 +128,22 @@ function ProjectLightRow({
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] leading-[1.5] font-normal tracking-[0.4px] text-black/40">
-          {project.iconLabel} · {shortStack}
-        </p>
-        <h3 className="text-[18px] leading-[1.5] font-normal tracking-[0.4px] text-black/85">
-          {project.title}
+        <h3 className="text-[18px] leading-[1.5] font-semibold tracking-[0.4px] text-black/85">
+          {project.name}
         </h3>
+        <p className="text-[18px] leading-[1.5] tracking-[0.4px] text-black/75">
+          {project.title}
+        </p>
+        <p className="mt-[2px] text-[16px] leading-[1.5] tracking-[0.4px] text-black/55">
+          {project.stack.slice(0, 3).join(" · ")}
+        </p>
       </div>
-    </>
-  );
 
-  if (!href) {
-    return (
-      <div className="relative flex items-center py-[20px] pr-[32px]">
-        {content}
-      </div>
-    );
-  }
-
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="focus-ring group relative flex items-center py-[20px] pr-[32px] transition-all duration-300 before:pointer-events-none before:absolute before:inset-0 before:opacity-0 before:shadow-[0_10px_20px_0_rgba(0,0,0,0.075)] before:transition-opacity before:duration-300 before:content-[''] hover:before:opacity-100"
-    >
-      {content}
       <ArrowRight
         className="pointer-events-none absolute top-1/2 right-0 h-5 w-5 -translate-x-2.5 -translate-y-1/2 text-black/70 opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100"
         aria-hidden="true"
       />
-    </a>
+    </Link>
   );
 }
 
@@ -250,14 +155,14 @@ function ProjectActionLink({
   label: string;
 }): ReactNode {
   return (
-    <Link
+    <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="focus-ring border-foreground/8 text-foreground/60 hover:text-foreground rounded-lg border px-2.5 py-1 text-[12px] font-medium tracking-tight transition-colors"
+      className="focus-ring border-foreground/8 text-foreground/60 hover:text-foreground relative z-10 rounded-lg border px-2.5 py-1 text-[12px] font-medium tracking-tight transition-colors"
     >
       {label}
-    </Link>
+    </a>
   );
 }
 
@@ -284,19 +189,16 @@ function ProjectCard({
               />
             </span>
             <span className="text-foreground text-sm font-medium tracking-tight">
-              {project.iconLabel}
+              {project.name}
             </span>
           </header>
 
           <div className="w-full">
-            <div
-              className="project-card__image ring-foreground/5 bg-foreground/5 relative w-full overflow-hidden rounded-2xl ring-1"
-              style={{ aspectRatio: project.imageRatio }}
-            >
+            <div className="project-card__image ring-foreground/5 bg-foreground/5 relative aspect-[16/10] w-full overflow-hidden rounded-2xl ring-1">
               <div className="project-card__image-inner">
                 <Image
-                  src={project.image}
-                  alt={project.imageAlt}
+                  src={project.cover.src}
+                  alt={project.cover.alt}
                   fill
                   sizes="(min-width: 1024px) 540px, (min-width: 768px) 45vw, 100vw"
                   className="object-cover"
@@ -308,24 +210,27 @@ function ProjectCard({
 
           <div className="flex w-full flex-col gap-2.5 px-1 pb-1">
             <h3 className="text-foreground text-[20px] leading-[1.2] font-medium tracking-tight sm:text-[22px]">
-              {project.title}
+              <Link
+                href={`/projects/${project.id}`}
+                className="focus-ring rounded-sm after:absolute after:inset-0 after:content-['']"
+              >
+                {project.title}
+              </Link>
             </h3>
             <p className="text-foreground/65 text-[14px] leading-normal tracking-tight sm:text-[15px]">
               {project.description}
             </p>
           </div>
 
-          <div className="flex w-full items-center justify-between px-1 pb-2">
-            <p className="text-foreground/50 text-[12px] tracking-tight">
-              {project.meta}
+          <div className="flex w-full items-center justify-between gap-4 px-1 pb-2">
+            <p className="text-foreground/55 text-[12px] tracking-tight">
+              {project.stack.join(" · ")}
             </p>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {project.githubUrl ? (
                 <ProjectActionLink href={project.githubUrl} label="Code" />
               ) : null}
-              {project.demoUrl ? (
-                <ProjectActionLink href={project.demoUrl} label="Demo" />
-              ) : null}
+              <ProjectActionLink href={project.liveUrl} label="Live site" />
             </div>
           </div>
         </SpotlightCard>

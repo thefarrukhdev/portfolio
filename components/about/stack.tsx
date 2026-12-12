@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useIsDarkTheme } from "@/components/ui/use-is-mounted";
 import { stackChips as CHIPS, type StackChip as Chip } from "@/lib/content";
 import { useReducedMotion } from "@/lib/motion";
-import { DarkAboutSection, EditorialAboutSection } from "./about-section-shell";
+import { DarkAboutSection } from "./about-section-shell";
 
 const CHIP_RADIUS = 14;
 const ICON_RADIUS = 10;
@@ -121,35 +121,11 @@ export function Stack(): ReactNode {
 
   return (
     <DarkAboutSection
-      title="Stack"
-      cardClassName="relative h-40 overflow-hidden p-0 sm:h-64 sm:p-0"
+      title="Everyday tools"
+      cardClassName="relative h-72 sm:h-64"
     >
       {isDark ? <StackPhysicsHost /> : null}
     </DarkAboutSection>
-  );
-}
-
-/**
- * Editorial Light Mode Stack section rendered as clean static labels.
- */
-export function StackEditorial(): ReactNode {
-  return (
-    <EditorialAboutSection
-      id="about-stack-heading"
-      title="Stack"
-      headingClassName="border-b border-[#eee] pb-2 text-[#162232]"
-    >
-      <ul className="flex flex-wrap gap-2">
-        {CHIPS.map((chip) => (
-          <li
-            key={chip.label}
-            className="rounded-[4px] border border-[#eee] bg-white px-3 py-1 text-[14px] font-medium text-black/80 transition-colors duration-200 hover:border-[#1e90ff]/50 hover:text-[#162232]"
-          >
-            {chip.label}
-          </li>
-        ))}
-      </ul>
-    </EditorialAboutSection>
   );
 }
 
@@ -162,7 +138,7 @@ function StackPhysicsHost(): ReactNode {
       <button
         type="button"
         onClick={() => setResetKey((k) => k + 1)}
-        aria-label="Reset stack"
+        aria-label="Drop the chips again"
         className="focus-ring border-foreground/8 bg-background text-foreground/70 hover:text-foreground absolute top-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors"
       >
         <RotateCcw className="h-4 w-4" strokeWidth={2.25} aria-hidden="true" />
@@ -302,6 +278,18 @@ function StackPhysics({
           "DOMMouseScroll",
           mouseHandlers.mousewheel
         );
+      }
+
+      // Matter cancels touch scrolling, so dragging stays mouse-only and a
+      // finger over the chips scrolls the page as usual.
+      if (mouseHandlers.mousemove) {
+        container.removeEventListener("touchmove", mouseHandlers.mousemove);
+      }
+      if (mouseHandlers.mousedown) {
+        container.removeEventListener("touchstart", mouseHandlers.mousedown);
+      }
+      if (mouseHandlers.mouseup) {
+        container.removeEventListener("touchend", mouseHandlers.mouseup);
       }
 
       const mouseConstraint = MouseConstraint.create(engine, {
@@ -545,7 +533,6 @@ function StackPhysics({
       <div
         ref={containerRef}
         className="absolute inset-0 cursor-grab select-none"
-        style={{ touchAction: "none" }}
       >
         {CHIPS.map((chip, i) => (
           <div

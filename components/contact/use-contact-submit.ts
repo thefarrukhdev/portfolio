@@ -23,7 +23,7 @@ interface ContactApiResponse {
   message?: string;
 }
 
-const DEFAULT_ERROR_MESSAGE = "Xabar yuborishda xatolik yuz berdi.";
+const DEFAULT_ERROR_MESSAGE = "The message was not sent. Please try again.";
 
 export function useContactSubmit(): UseContactSubmitReturn {
   const [status, setStatus] = useState<ContactSubmitStatus>("idle");

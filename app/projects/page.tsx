@@ -16,7 +16,8 @@ const EDITORIAL_LINK_CLASS =
 
 export const metadata: Metadata = createMetadata({
   title: "Projects",
-  description: "Selected work and case studies.",
+  description:
+    "Case studies: Safaar, KU Alumni, INTELLEX Group and CareerHub 21.",
   path: "/projects",
 });
 
@@ -75,14 +76,13 @@ export default function ProjectsPage(): ReactNode {
 
       {/* Dark Mode: Exact original design */}
       <div className="hidden dark:block">
-        <section className="mx-auto w-full max-w-275 px-6 pt-44 pb-16 sm:px-10 sm:pt-100 sm:pb-20">
+        <section className="mx-auto w-full max-w-275 px-6 pt-44 pb-16 sm:px-10 sm:pt-56 sm:pb-20">
           <FadeIn className="flex flex-col items-center gap-5 text-center">
             <h1 className="text-foreground font-serif text-[2.75rem] leading-[1.05] font-medium tracking-tight md:text-[3.25rem] lg:text-[3.75rem]">
               My recent work
             </h1>
             <p className="text-foreground/65 max-w-[33ch] text-[20px] leading-[1.4] tracking-tight sm:text-[22px]">
-              Experiments, collaborations, and projects I&rsquo;m especially
-              proud to have shipped.
+              Four live products, and what I did on each of them.
             </p>
           </FadeIn>
         </section>

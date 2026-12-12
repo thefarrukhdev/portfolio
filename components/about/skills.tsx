@@ -1,47 +1,40 @@
 import type { ReactNode } from "react";
-import { skills as SKILLS } from "@/lib/content";
+
+import { skillGroups } from "@/lib/content";
 import { DarkAboutSection, EditorialAboutSection } from "./about-section-shell";
+
+function SkillGroupList(): ReactNode {
+  return (
+    <dl className="divide-border border-border dark:divide-foreground/8 divide-y border-y dark:border-y-0">
+      {skillGroups.map((group) => (
+        <div
+          key={group.label}
+          className="grid grid-cols-1 gap-1 py-4 sm:grid-cols-[150px_1fr] sm:gap-4 dark:px-5"
+        >
+          <dt className="text-foreground text-[16px] font-semibold dark:text-[15px] dark:tracking-tight">
+            {group.label}
+          </dt>
+          <dd className="text-foreground/75 text-[16px] leading-[1.6] dark:text-[15px] dark:tracking-tight">
+            {group.items.join(", ")}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 export function Skills(): ReactNode {
   return (
-    <DarkAboutSection title="Skills & Technologies">
-      <div className="flex flex-wrap gap-3">
-        {SKILLS.map((skill) => (
-          <span
-            key={skill}
-            className="border-foreground/8 bg-background text-foreground/85 rounded-full border px-4 py-2 text-[14px] tracking-tight sm:text-[15px]"
-          >
-            {skill}
-          </span>
-        ))}
-      </div>
+    <DarkAboutSection title="Skills">
+      <SkillGroupList />
     </DarkAboutSection>
   );
 }
 
-/**
- * Editorial Light Mode Skills section rendered as a clean two-column bullet list.
- */
 export function SkillsEditorial(): ReactNode {
   return (
-    <EditorialAboutSection
-      id="about-skills-heading"
-      title="Skills & Technologies"
-    >
-      <ul className="grid grid-cols-1 gap-x-8 gap-y-2 sm:grid-cols-2">
-        {SKILLS.map((skill) => (
-          <li
-            key={skill}
-            className="flex items-start gap-2.5 text-[16px] leading-[1.6] text-black/75"
-          >
-            <span
-              aria-hidden="true"
-              className="mt-[10px] h-[5px] w-[5px] shrink-0 rounded-full bg-black/75"
-            />
-            <span>{skill}</span>
-          </li>
-        ))}
-      </ul>
+    <EditorialAboutSection id="about-skills-heading" title="Skills">
+      <SkillGroupList />
     </EditorialAboutSection>
   );
 }

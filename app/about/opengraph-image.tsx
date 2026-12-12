@@ -63,8 +63,8 @@ export default function OgImage() {
           About Me
         </div>
         <div style={{ fontSize: "24px", color: "#666666", maxWidth: "620px" }}>
-          Full Stack Software Engineer from Uzbekistan. I build fast, reliable
-          software and scalable web systems.
+          Full stack software engineer from Uzbekistan. Experience, education
+          and skills.
         </div>
       </div>
 

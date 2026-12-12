@@ -1,6 +1,5 @@
 import { ContactCard } from "@/components/contact/contact-card";
 import { Hero } from "@/components/hero/hero";
-import { Projects } from "@/components/projects/projects";
 import { createMetadata } from "@/lib/metadata";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
@@ -15,7 +14,6 @@ export default function HomePage(): ReactNode {
     >
       <Hero />
       <div className="hidden dark:flex dark:flex-col dark:gap-20 dark:sm:gap-28">
-        <Projects withHeadline viewMoreVisible />
         <ContactCard />
         <div className="h-12 sm:h-16" />
       </div>

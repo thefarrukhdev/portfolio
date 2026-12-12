@@ -125,9 +125,9 @@ function ContactSuccessView({
       <div className={theme.successIconClass}>
         <Check className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
       </div>
-      <h4 className={theme.successTitleClass}>Yuborildi!</h4>
+      <h4 className={theme.successTitleClass}>Message sent</h4>
       <p className={theme.successSubtitleClass}>
-        Tez orada siz bilan bog&apos;lanaman.
+        I&apos;ll reply by email soon.
       </p>
     </motion.div>
   );
@@ -172,14 +172,14 @@ function ContactFormFields({
           required
           value={email}
           onChange={(e) => onEmailChange(e.target.value)}
-          placeholder="ismingiz@gmail.com"
+          placeholder="you@company.com"
           className={theme.inputClass}
         />
       </div>
 
       <div>
         <label htmlFor="contact-message" className={theme.labelClass}>
-          Xabar
+          Message
         </label>
         <textarea
           id="contact-message"
@@ -187,7 +187,7 @@ function ContactFormFields({
           rows={3}
           value={message}
           onChange={(e) => onMessageChange(e.target.value)}
-          placeholder="Qisqacha xabaringiz..."
+          placeholder="What would you like to talk about?"
           className={`${theme.inputClass} resize-none`}
         />
       </div>
@@ -206,12 +206,12 @@ function ContactFormFields({
         {status === "loading" ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Yuborilmoqda...
+            Sending…
           </>
         ) : (
           <>
             <Send className="h-4 w-4" aria-hidden="true" />
-            Yuborish
+            Send message
           </>
         )}
       </button>
@@ -424,14 +424,14 @@ export function ContactModal(): ReactNode {
               type="button"
               onClick={closeContact}
               className={theme.closeButtonClass}
-              aria-label="Yopish"
+              aria-label="Close"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <div className={theme.headerClass}>
               <h3 id="contact-modal-title" className={theme.titleClass}>
-                Bog&apos;lanish
+                Get in touch
               </h3>
             </div>
 

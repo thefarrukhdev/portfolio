@@ -10,7 +10,7 @@ export type QuickContactFormProps = {
 };
 
 export function QuickContactForm({
-  placeholder = "Emailingizni qoldiring (masalan: ism@kompaniya.uz)",
+  placeholder = "you@company.com",
 }: QuickContactFormProps = {}): ReactNode {
   const [email, setEmail] = useState("");
   const { status, errorMessage, submitContact, resetStatus } =
@@ -39,16 +39,14 @@ export function QuickContactForm({
       >
         <div className="flex items-center gap-2">
           <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            Rahmat! Emailingiz qabul qilindi, tez orada bog&apos;lanaman.
-          </span>
+          <span>Thanks, I&apos;ll write to you soon.</span>
         </div>
         <button
           type="button"
           onClick={resetStatus}
           className="focus-ring cursor-pointer text-xs font-medium underline underline-offset-2 transition-opacity hover:opacity-80"
         >
-          Yana yuborish
+          Send another
         </button>
       </div>
     );
@@ -87,7 +85,7 @@ export function QuickContactForm({
           ) : (
             <>
               <Send className="h-3 w-3" aria-hidden="true" />
-              <span>Yuborish</span>
+              <span>Send</span>
             </>
           )}
         </button>
