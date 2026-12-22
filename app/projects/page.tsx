@@ -17,8 +17,7 @@ const EDITORIAL_LINK_CLASS =
 
 export const metadata: Metadata = createMetadata({
   title: "Projects",
-  description:
-    "Case studies: Safaar, KU Alumni, INTELLEX Group and CareerHub 21.",
+  description: "Case studies: Safaar, KU Alumni, INTELLEX and CareerHub 21.",
   path: "/projects",
 });
 

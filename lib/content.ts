@@ -46,7 +46,7 @@ export const hero = {
   },
   ctas: {
     primary: { label: "View My Work", href: "/projects" },
-    resume: { label: "Resume", href: "/Farrukh_Resume.pdf?v=9" },
+    resume: { label: "Resume", href: "/Farrukh_Resume.pdf?v=10" },
   },
 } as const;
 
@@ -194,7 +194,7 @@ export const projects: readonly Project[] = [
   {
     id: "intellex",
     icon: Hexagon,
-    name: "INTELLEX Group",
+    name: "INTELLEX",
     title: "Company site for an engineering studio in Samarkand.",
     description:
       "Designed and built end to end: a WebGL hero drawn from Samarkand girih patterns, three languages, product case studies and a contact form that delivers leads to Telegram.",
@@ -202,7 +202,7 @@ export const projects: readonly Project[] = [
     stack: ["Next.js 16", "TypeScript", "next-intl", "WebGL2", "Vitest"],
     cover: {
       src: "/projects/intellex-home.webp",
-      alt: "INTELLEX Group home page with an illuminated girih star pattern",
+      alt: "INTELLEX home page with an illuminated girih star pattern",
     },
     socialImage: "/projects/intellex-og.jpg",
     liveUrl: "https://www.intellexgroup.uz/en",
@@ -236,7 +236,7 @@ export const projects: readonly Project[] = [
         "The site is live at intellexgroup.uz in three languages, and the source is public on GitHub.",
       detailImage: {
         src: "/projects/intellex-case-study.webp",
-        alt: "Safaar case study page on the INTELLEX Group site",
+        alt: "Safaar case study page on the INTELLEX site",
         caption: "Product case study page",
       },
     },
