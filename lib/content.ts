@@ -46,7 +46,7 @@ export const hero = {
   },
   ctas: {
     primary: { label: "View My Work", href: "/projects" },
-    resume: { label: "Resume", href: "/Farrukh_Resume.pdf?v=7" },
+    resume: { label: "Resume", href: "/Farrukh_Resume.pdf?v=8" },
   },
 } as const;
 
@@ -439,7 +439,7 @@ export const contact = {
     telegram: "https://t.me/Farrukh_Djumayev",
   },
   copyright: "2026 © Farrukh Jumayev",
-  role: "Full Stack Software Engineer",
+  role: "Full Stack Engineer",
 } as const;
 
 /* -------------------------------------------------------------------------- */

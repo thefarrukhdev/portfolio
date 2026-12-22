@@ -16,7 +16,7 @@ export const siteConfig = {
   ],
   keywords: [
     "Farrukh Jumayev",
-    "Full Stack Software Engineer",
+    "Full Stack Engineer",
     "Software Engineer",
     "Next.js Developer",
     "TypeScript",
@@ -30,7 +30,7 @@ export const siteConfig = {
   ],
 } as const;
 
-const DEFAULT_TITLE = `${siteConfig.name} — Full Stack Software Engineer`;
+const DEFAULT_TITLE = `${siteConfig.name} — Full Stack Engineer`;
 
 const baseOpenGraph = {
   type: "website" as const,
