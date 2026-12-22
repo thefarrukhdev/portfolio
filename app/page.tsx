@@ -1,3 +1,4 @@
+import { DrumFace } from "@/components/layout/drum-face";
 import { ContactCard } from "@/components/contact/contact-card";
 import { Hero } from "@/components/hero/hero";
 import { createMetadata } from "@/lib/metadata";
@@ -14,7 +15,9 @@ export default function HomePage(): ReactNode {
     >
       <Hero />
       <div className="hidden dark:flex dark:flex-col dark:gap-20 dark:sm:gap-28">
-        <ContactCard />
+        <DrumFace>
+          <ContactCard />
+        </DrumFace>
         <div className="h-12 sm:h-16" />
       </div>
     </main>

@@ -205,8 +205,11 @@ function StackPhysics({
 
       const measureChildren = Array.from(measure.children) as HTMLElement[];
       const dims: ChipDim[] = measureChildren.map((el) => {
-        const r = el.getBoundingClientRect();
-        return { w: Math.max(80, r.width), h: Math.max(28, r.height) };
+        // Layout size, not the rect: an ancestor may be tilted by the scroll drum.
+        return {
+          w: Math.max(80, el.offsetWidth),
+          h: Math.max(28, el.offsetHeight),
+        };
       });
 
       let width = container.clientWidth;

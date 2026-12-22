@@ -6,6 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { useContact } from "@/components/contact/contact-context";
+import { DrumFace } from "@/components/layout/drum-face";
 import { FadeIn } from "@/components/ui/motion-primitives";
 import { SpotlightCard } from "@/components/ui/spotlight-card";
 import { projects as PROJECTS, type Project } from "@/lib/content";
@@ -175,66 +176,65 @@ function ProjectCard({
 }): ReactNode {
   const Icon = project.icon;
   return (
-    <FadeIn
-      delay={Math.min(index * 0.06, 0.3)}
-      className="mb-6 break-inside-avoid md:mb-7"
-    >
-      <div className="block w-full py-0">
-        <SpotlightCard className="project-card border-foreground/8 bg-background flex h-auto w-full cursor-pointer flex-col gap-4 rounded-3xl border p-3 transition-colors sm:p-3.5">
-          <header className="flex w-full items-center gap-2.5 px-1 pt-2">
-            <span className="border-foreground/10 bg-background inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border">
-              <Icon
-                className="text-foreground h-3.5 w-3.5"
-                aria-hidden="true"
-              />
-            </span>
-            <span className="text-foreground text-sm font-medium tracking-tight">
-              {project.name}
-            </span>
-          </header>
-
-          <div className="w-full">
-            <div className="project-card__image ring-foreground/5 bg-foreground/5 relative aspect-[16/10] w-full overflow-hidden rounded-2xl ring-1">
-              <div className="project-card__image-inner">
-                <Image
-                  src={project.cover.src}
-                  alt={project.cover.alt}
-                  fill
-                  sizes="(min-width: 1024px) 540px, (min-width: 768px) 45vw, 100vw"
-                  className="object-cover"
-                  priority={index < 2}
+    <DrumFace className="mb-6 break-inside-avoid md:mb-7">
+      <FadeIn delay={Math.min(index * 0.06, 0.3)}>
+        <div className="block w-full py-0">
+          <SpotlightCard className="project-card border-foreground/8 bg-background flex h-auto w-full cursor-pointer flex-col gap-4 rounded-3xl border p-3 transition-colors sm:p-3.5">
+            <header className="flex w-full items-center gap-2.5 px-1 pt-2">
+              <span className="border-foreground/10 bg-background inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border">
+                <Icon
+                  className="text-foreground h-3.5 w-3.5"
+                  aria-hidden="true"
                 />
+              </span>
+              <span className="text-foreground text-sm font-medium tracking-tight">
+                {project.name}
+              </span>
+            </header>
+
+            <div className="w-full">
+              <div className="project-card__image ring-foreground/5 bg-foreground/5 relative aspect-[16/10] w-full overflow-hidden rounded-2xl ring-1">
+                <div className="project-card__image-inner">
+                  <Image
+                    src={project.cover.src}
+                    alt={project.cover.alt}
+                    fill
+                    sizes="(min-width: 1024px) 540px, (min-width: 768px) 45vw, 100vw"
+                    className="object-cover"
+                    priority={index < 2}
+                  />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex w-full flex-col gap-2.5 px-1 pb-1">
-            <h3 className="text-foreground text-[20px] leading-[1.2] font-medium tracking-tight sm:text-[22px]">
-              <Link
-                href={`/projects/${project.id}`}
-                className="focus-ring rounded-sm after:absolute after:inset-0 after:content-['']"
-              >
-                {project.title}
-              </Link>
-            </h3>
-            <p className="text-foreground/65 text-[14px] leading-normal tracking-tight sm:text-[15px]">
-              {project.description}
-            </p>
-          </div>
-
-          <div className="flex w-full items-center justify-between gap-4 px-1 pb-2">
-            <p className="text-foreground/55 text-[12px] tracking-tight">
-              {project.stack.join(" · ")}
-            </p>
-            <div className="flex shrink-0 items-center gap-2">
-              {project.githubUrl ? (
-                <ProjectActionLink href={project.githubUrl} label="Code" />
-              ) : null}
-              <ProjectActionLink href={project.liveUrl} label="Live site" />
+            <div className="flex w-full flex-col gap-2.5 px-1 pb-1">
+              <h3 className="text-foreground text-[20px] leading-[1.2] font-medium tracking-tight sm:text-[22px]">
+                <Link
+                  href={`/projects/${project.id}`}
+                  className="focus-ring rounded-sm after:absolute after:inset-0 after:content-['']"
+                >
+                  {project.title}
+                </Link>
+              </h3>
+              <p className="text-foreground/65 text-[14px] leading-normal tracking-tight sm:text-[15px]">
+                {project.description}
+              </p>
             </div>
-          </div>
-        </SpotlightCard>
-      </div>
-    </FadeIn>
+
+            <div className="flex w-full items-center justify-between gap-4 px-1 pb-2">
+              <p className="text-foreground/55 text-[12px] tracking-tight">
+                {project.stack.join(" · ")}
+              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                {project.githubUrl ? (
+                  <ProjectActionLink href={project.githubUrl} label="Code" />
+                ) : null}
+                <ProjectActionLink href={project.liveUrl} label="Live site" />
+              </div>
+            </div>
+          </SpotlightCard>
+        </div>
+      </FadeIn>
+    </DrumFace>
   );
 }

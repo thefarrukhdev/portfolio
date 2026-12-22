@@ -1,3 +1,4 @@
+import { DrumFace } from "@/components/layout/drum-face";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -148,44 +149,58 @@ export default function AboutPage(): ReactNode {
       {/* Dark Mode: Exact original showcase layout */}
       <div className="hidden dark:block">
         <section className="mx-auto w-full max-w-312 pt-40 sm:pt-56">
-          <PolaroidStrip />
+          <DrumFace>
+            <PolaroidStrip />
+          </DrumFace>
         </section>
 
         <section className="mx-auto w-full max-w-160 px-6 pt-20 pb-16 sm:px-10 sm:pt-28 sm:pb-24">
-          <FadeIn delay={0.5}>
-            <div className="border-foreground/5 bg-foreground/1.5 dark:bg-foreground/3 rounded-4xl border p-8 sm:p-12">
-              <h1 className="text-foreground font-serif text-[1.75rem] font-medium tracking-tight sm:text-[2rem]">
-                {about.headingPrefix}
-                <span className="border-foreground/30 border-b pb-0.5">
-                  {about.headingName}
-                </span>
-                .
-              </h1>
-              <div className="text-foreground/75 mt-8 space-y-6 text-[17px] leading-[1.7] tracking-tight sm:text-[18px]">
-                {about.paragraphs.map((segments, index) => (
-                  <BioParagraph
-                    key={index}
-                    segments={segments}
-                    strongClassName="font-semibold text-foreground"
-                  />
-                ))}
+          <DrumFace>
+            <FadeIn delay={0.5}>
+              <div className="border-foreground/5 bg-foreground/1.5 dark:bg-foreground/3 rounded-4xl border p-8 sm:p-12">
+                <h1 className="text-foreground font-serif text-[1.75rem] font-medium tracking-tight sm:text-[2rem]">
+                  {about.headingPrefix}
+                  <span className="border-foreground/30 border-b pb-0.5">
+                    {about.headingName}
+                  </span>
+                  .
+                </h1>
+                <div className="text-foreground/75 mt-8 space-y-6 text-[17px] leading-[1.7] tracking-tight sm:text-[18px]">
+                  {about.paragraphs.map((segments, index) => (
+                    <BioParagraph
+                      key={index}
+                      segments={segments}
+                      strongClassName="font-semibold text-foreground"
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          </FadeIn>
+            </FadeIn>
+          </DrumFace>
         </section>
 
         <section className="mx-auto w-full max-w-[40rem] px-6 pb-20 sm:px-10 sm:pb-28">
           <FadeIn delay={0.1}>
             <div className="flex flex-col gap-10">
-              <Experience />
-              <Education />
-              <Skills />
-              <Stack />
+              <DrumFace>
+                <Experience />
+              </DrumFace>
+              <DrumFace>
+                <Education />
+              </DrumFace>
+              <DrumFace>
+                <Skills />
+              </DrumFace>
+              <DrumFace>
+                <Stack />
+              </DrumFace>
             </div>
           </FadeIn>
         </section>
 
-        <ContactCard />
+        <DrumFace>
+          <ContactCard />
+        </DrumFace>
         <div className="h-12 sm:h-16" />
       </div>
     </main>
