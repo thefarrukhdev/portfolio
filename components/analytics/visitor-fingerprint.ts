@@ -3,23 +3,11 @@
  * and visitor lifecycle utilities.
  */
 
-export interface SocialTrafficInfo {
-  sourceBadge: string;
-  inApp: string;
-  refParam: string;
-}
-
 export interface VisitorProfile {
   vid: string;
   visitCount: number;
-  isReturning: boolean;
-  firstSeen: string;
+  /** Source of the first visit; empty for visitors recorded before it was kept. */
   initialSource: string;
-}
-
-export interface RefreshRateMeasurement {
-  promise: Promise<number>;
-  cancel: () => void;
 }
 
 // cyrb53 fast 53-bit non-cryptographic hasher
@@ -135,183 +123,80 @@ export function getGpuRenderer(): string {
   }
 }
 
-// 4. Display Refresh Rate Estimation (60Hz vs 120Hz ProMotion vs 144Hz)
-export function getRefreshRate(): RefreshRateMeasurement {
-  let rafId = 0;
-  let settled = false;
-  let resolvePromise: ((hz: number) => void) | null = null;
+// 4. Traffic source
+const REF_TAGS: Readonly<Record<string, string>> = {
+  tg: "Telegram",
+  telegram: "Telegram",
+  linkedin: "LinkedIn",
+  li: "LinkedIn",
+  instagram: "Instagram",
+  insta: "Instagram",
+  ig: "Instagram",
+  resume: "Rezyume",
+  cv: "Rezyume",
+  hh: "HeadHunter",
+  headhunter: "HeadHunter",
+  github: "GitHub",
+  gh: "GitHub",
+  twitter: "X (Twitter)",
+  x: "X (Twitter)",
+};
 
-  const finish = (hz: number): void => {
-    if (settled) return;
-    settled = true;
-    resolvePromise?.(hz);
-  };
+// Matched against the referrer's host name, never the whole address.
+const REFERRER_HOSTS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/(^|\.)t\.me$|telegram/, "Telegram"],
+  [/(^|\.)linkedin(\.|$)|(^|\.)lnkd\.in$/, "LinkedIn"],
+  [/(^|\.)instagram(\.|$)/, "Instagram"],
+  [/^t\.co$|(^|\.)x\.com$|(^|\.)twitter(\.|$)/, "X (Twitter)"],
+  [/(^|\.)github\.com$/, "GitHub"],
+  [/(^|\.)google(\.|$)/, "Google qidiruvi"],
+  [/(^|\.)yandex(\.|$)/, "Yandex qidiruvi"],
+  [/(^|\.)(facebook|fb)\.com$/, "Facebook"],
+];
 
-  const promise = new Promise<number>((resolve) => {
-    resolvePromise = resolve;
-    let frameCount = 0;
-    let startTime = 0;
+const IN_APP_BROWSERS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/telegram/i, "Telegram ilovasi"],
+  [/instagram/i, "Instagram ilovasi"],
+  [/linkedin/i, "LinkedIn ilovasi"],
+  [/twitter|x\/android|x\/ios/i, "X ilovasi"],
+  [/fban|fbav/i, "Facebook ilovasi"],
+  [/tiktok|bytedance/i, "TikTok ilovasi"],
+];
 
-    const checkFrame = (now: number): void => {
-      if (settled) return;
-      if (frameCount === 0) {
-        startTime = now;
-      }
-      frameCount += 1;
-      if (frameCount < 30) {
-        rafId = requestAnimationFrame(checkFrame);
-      } else {
-        const delta = now - startTime;
-        const fps =
-          delta > 0 ? Math.round(((frameCount - 1) * 1000) / delta) : 60;
-        if (fps >= 135) finish(144);
-        else if (fps >= 110) finish(120);
-        else if (fps >= 80) finish(90);
-        else if (fps >= 55) finish(60);
-        else finish(fps);
-      }
-    };
-
-    rafId = requestAnimationFrame(checkFrame);
-  });
-
-  const cancel = (): void => {
-    cancelAnimationFrame(rafId);
-    finish(60);
-  };
-
-  return { promise, cancel };
-}
-
-// 5. Battery Status (Chromium)
-export async function getBatteryStatus(): Promise<string> {
+function parseUrl(value: string): URL | null {
   try {
-    const nav = navigator as unknown as {
-      getBattery?: () => Promise<{ level: number; charging: boolean }>;
-    };
-    if (nav.getBattery) {
-      const b = await nav.getBattery();
-      const level = Math.round(b.level * 100);
-      const charging = b.charging ? "⚡️ Quvvatlanmoqda" : "🔋 Zaryadda";
-      return `${level}% (${charging})`;
-    }
-    return "Noma'lum";
+    return new URL(value);
   } catch {
-    return "Noma'lum";
+    return null;
   }
 }
 
-function isExternalReferrer(
+/** Where the visitor came from: a `?ref=` tag, the referrer or an in-app browser. */
+export function detectSource(
+  pageUrl: string,
   referrer: string,
-  currentHostname: string
-): boolean {
-  if (!referrer) return false;
-  try {
-    return new URL(referrer).hostname !== currentHostname;
-  } catch {
-    return false;
+  userAgent: string
+): string {
+  const page = parseUrl(pageUrl);
+  const tag =
+    ["ref", "utm_source", "source", "s", "to", "utm_campaign"]
+      .map((key) => page?.searchParams.get(key))
+      .find(Boolean) ?? "";
+  if (tag) {
+    return REF_TAGS[tag.toLowerCase()] ?? `${tag} (havola belgisi)`;
   }
+
+  const host = parseUrl(referrer)?.hostname ?? "";
+  const known = REFERRER_HOSTS.find(([pattern]) => pattern.test(host));
+  if (known) return known[1];
+
+  const inApp = IN_APP_BROWSERS.find(([pattern]) => pattern.test(userAgent));
+  if (inApp) return inApp[1];
+
+  return host && host !== page?.hostname ? host : "To'g'ridan-to'g'ri";
 }
 
-// 6. Social Traffic & In-App Webview Detection
-export function detectSocialAndInApp(
-  urlStr: string,
-  referrer: string,
-  ua: string
-): SocialTrafficInfo {
-  let refParam = "";
-  let currentHostname = "";
-  try {
-    const url = new URL(urlStr);
-    currentHostname = url.hostname;
-    refParam =
-      url.searchParams.get("ref") ||
-      url.searchParams.get("utm_source") ||
-      url.searchParams.get("source") ||
-      url.searchParams.get("s") ||
-      url.searchParams.get("to") ||
-      url.searchParams.get("utm_campaign") ||
-      "";
-  } catch {
-    if (typeof window !== "undefined") {
-      currentHostname = window.location.hostname;
-    }
-  }
-
-  let inApp = "";
-  if (/telegram/i.test(ua)) {
-    inApp = "📱 Telegram In-App Browser";
-  } else if (/instagram/i.test(ua)) {
-    inApp = "📸 Instagram In-App Webview";
-  } else if (/linkedin|linkedinapp/i.test(ua)) {
-    inApp = "💼 LinkedIn In-App Webview";
-  } else if (/twitter|tweet|x\/android|x\/ios/i.test(ua)) {
-    inApp = "🐦 X (Twitter) In-App Webview";
-  } else if (/fban|fbav|facebookexternalhit/i.test(ua)) {
-    inApp = "📘 Facebook In-App Webview";
-  } else if (/tiktok|bytedance/i.test(ua)) {
-    inApp = "🎵 TikTok In-App Webview";
-  }
-
-  let sourceBadge = "";
-  const lowerRef = refParam.toLowerCase();
-
-  if (lowerRef === "tg" || lowerRef === "telegram") {
-    sourceBadge = "📱 Telegram (Profil/Kanal havolasi)";
-  } else if (lowerRef === "linkedin" || lowerRef === "li") {
-    sourceBadge = "💼 LinkedIn (Profil/Post havolasi)";
-  } else if (
-    lowerRef === "instagram" ||
-    lowerRef === "insta" ||
-    lowerRef === "ig"
-  ) {
-    sourceBadge = "📸 Instagram (Bio/Story havolasi)";
-  } else if (lowerRef === "resume" || lowerRef === "cv") {
-    sourceBadge = "📄 Rezyume / CV (Ish beruvchi / HR)";
-  } else if (lowerRef === "hh" || lowerRef === "headhunter") {
-    sourceBadge = "🏢 HeadHunter (Vakansiya arizasi)";
-  } else if (lowerRef === "github" || lowerRef === "gh") {
-    sourceBadge = "🐙 GitHub Profili";
-  } else if (lowerRef === "twitter" || lowerRef === "x") {
-    sourceBadge = "🐦 X (Twitter)";
-  } else if (refParam) {
-    sourceBadge = `🎯 Maxsus belgi: ${refParam}`;
-  }
-
-  if (!sourceBadge && referrer) {
-    if (/t\.me|telegram/i.test(referrer)) {
-      sourceBadge = "📱 Telegram";
-    } else if (/linkedin\.com/i.test(referrer)) {
-      sourceBadge = "💼 LinkedIn";
-    } else if (/instagram\.com/i.test(referrer)) {
-      sourceBadge = "📸 Instagram";
-    } else if (/t\.co|twitter\.com|x\.com/i.test(referrer)) {
-      sourceBadge = "🐦 X (Twitter)";
-    } else if (/github\.com/i.test(referrer)) {
-      sourceBadge = "🐙 GitHub";
-    } else if (/google\./i.test(referrer)) {
-      sourceBadge = "🔍 Google Search (Qidiruv orqali)";
-    } else if (/yandex\./i.test(referrer)) {
-      sourceBadge = "🔍 Yandex Search (Qidiruv orqali)";
-    } else if (/facebook\.com|fb\.com/i.test(referrer)) {
-      sourceBadge = "📘 Facebook";
-    }
-  }
-
-  if (!sourceBadge) {
-    if (inApp) {
-      sourceBadge = inApp;
-    } else if (isExternalReferrer(referrer, currentHostname)) {
-      sourceBadge = `🔗 Tashqi havola: ${referrer}`;
-    } else {
-      sourceBadge = "🌐 To'g'ridan-to'g'ri (Direct / Bookmark)";
-    }
-  }
-
-  return { sourceBadge, inApp, refParam };
-}
-
-// 7. Resilient Visitor Lifecycle & Composite Hardware Signature
+// 5. Resilient Visitor Lifecycle & Composite Hardware Signature
 export function getOrInitVisitorProfile(
   compositeHwHash: string,
   source: string
@@ -321,19 +206,14 @@ export function getOrInitVisitorProfile(
     const countStr = localStorage.getItem("fv_vcount");
     let visitCount = countStr ? parseInt(countStr, 10) : 0;
     if (Number.isNaN(visitCount) || visitCount < 0) visitCount = 0;
-    let firstSeen = localStorage.getItem("fv_first_seen");
-    let initialSource = localStorage.getItem("fv_init_src");
-
-    const nowIso = new Date().toISOString();
+    let initialSource = localStorage.getItem("fv_first_source") ?? "";
 
     if (!vid) {
       vid = `usr_${compositeHwHash.substring(0, 7)}`;
       visitCount = 1;
-      firstSeen = nowIso;
-      initialSource = source || "Direct";
+      initialSource = source;
       localStorage.setItem("fv_vid", vid);
-      localStorage.setItem("fv_first_seen", firstSeen);
-      localStorage.setItem("fv_init_src", initialSource);
+      localStorage.setItem("fv_first_source", source);
       localStorage.setItem("fv_vcount", "1");
     } else if (!sessionStorage.getItem("fv_session_active")) {
       visitCount += 1;
@@ -341,21 +221,12 @@ export function getOrInitVisitorProfile(
     }
 
     sessionStorage.setItem("fv_session_active", "1");
-    localStorage.setItem("fv_last_seen", nowIso);
 
-    return {
-      vid,
-      visitCount,
-      isReturning: visitCount > 1,
-      firstSeen: firstSeen || nowIso,
-      initialSource: initialSource || source,
-    };
+    return { vid, visitCount, initialSource };
   } catch {
     return {
       vid: `usr_${compositeHwHash.substring(0, 7)}`,
       visitCount: 1,
-      isReturning: false,
-      firstSeen: new Date().toISOString(),
       initialSource: source,
     };
   }

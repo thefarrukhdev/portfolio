@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { contactMessage } from "@/lib/bot-messages";
 import {
   asTrimmedString,
   extractClientIp,
   extractVercelGeo,
-  formatLocalTimestamp,
   isPlainObject,
 } from "@/lib/request-meta";
 import { createRateLimiter } from "@/lib/rate-limit";
-import { escapeHtml, sendTelegramNotification } from "@/lib/telegram";
+import { sendTelegramNotification } from "@/lib/telegram";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_NAME_LENGTH = 120;
@@ -56,37 +56,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
     }
 
-    const email = rawEmail;
-    const name =
-      asTrimmedString(rawBody.name, MAX_NAME_LENGTH) || "Kiritilmadi";
-    const userMessage =
-      asTrimmedString(rawBody.message, MAX_MESSAGE_LENGTH) ||
-      "Xabar matni yo'q (Faqat aloqa qoldirildi)";
-
     const ip = extractClientIp(req);
     const { country, city } = extractVercelGeo(req);
-    const locationText =
-      city && country
-        ? `${city}, ${country}`
-        : country
-          ? country
-          : "Lokal / Aniqlanmadi";
-
-    const timeFormatted = formatLocalTimestamp();
-
-    const telegramText = [
-      `🚀 <b>YANGI ALOQA / XABAR (Lead)!</b>`,
-      `───────────────────────`,
-      `👤 <b>Ism:</b> ${escapeHtml(name)}`,
-      `📧 <b>Email:</b> <code>${escapeHtml(email)}</code>`,
-      ``,
-      `💬 <b>Xabar:</b>`,
-      `<i>${escapeHtml(userMessage)}</i>`,
-      `───────────────────────`,
-      `📍 <b>Joylashuv:</b> ${escapeHtml(locationText)}`,
-      `🌐 <b>IP:</b> <code>${escapeHtml(ip)}</code>`,
-      `⏰ <b>Vaqt:</b> ${timeFormatted} (Toshkent vaqti)`,
-    ].join("\n");
+    const telegramText = contactMessage({
+      name: asTrimmedString(rawBody.name, MAX_NAME_LENGTH),
+      email: rawEmail,
+      message: asTrimmedString(rawBody.message, MAX_MESSAGE_LENGTH),
+      location: [city, country].filter(Boolean).join(", ") || "Noma'lum",
+      ip,
+    });
 
     const total = takeMessageSlot("all");
     if (!total.allowed) return tooManyRequests(total.retryAfterSeconds);

@@ -2,17 +2,16 @@
 
 import { useEffect } from "react";
 
+import type { VisitorAction } from "@/lib/bot-messages";
 import { projects } from "@/lib/content";
 
 import {
   cyrb53,
-  detectSocialAndInApp,
+  detectSource,
   getAudioFingerprint,
-  getBatteryStatus,
   getCanvasFingerprint,
   getGpuRenderer,
   getOrInitVisitorProfile,
-  getRefreshRate,
 } from "./visitor-fingerprint";
 
 /**
@@ -65,75 +64,31 @@ export function VisitorTracker(): null {
     let dwellIntervalId: ReturnType<typeof setInterval> | null = null;
     let cleanupListeners: (() => void) | null = null;
 
-    const nav = navigator as Navigator & {
-      deviceMemory?: number;
-      connection?: {
-        effectiveType?: string;
-        downlink?: number;
-        rtt?: number;
-      };
-    };
-
-    const urlStr = window.location.href;
-    const referrer = document.referrer || "";
-    const ua = navigator.userAgent;
-
-    const { sourceBadge, inApp, refParam } = detectSocialAndInApp(
-      urlStr,
-      referrer,
-      ua
+    const nav = navigator as Navigator & { deviceMemory?: number };
+    const source = detectSource(
+      window.location.href,
+      document.referrer,
+      navigator.userAgent
     );
 
-    // Initial passive extraction
+    // Inputs of the hardware signature behind the visitor ID. Changing their
+    // format changes the ID of a visitor whose storage was cleared.
     const canvasHash = getCanvasFingerprint();
     const gpu = getGpuRenderer();
-    const colorGamut = window.matchMedia("(color-gamut: p3)").matches
-      ? "Display P3 (Wide Color)"
-      : "sRGB";
-
-    const timezone =
-      Intl.DateTimeFormat().resolvedOptions().timeZone || "Noma'lum";
-    const languages = navigator.languages
-      ? Array.from(navigator.languages).join(", ")
-      : navigator.language || "en";
-
     const screenRes = `${window.screen.width}x${window.screen.height} (@${window.devicePixelRatio || 1}x)`;
-    const viewportRes = `${window.innerWidth}x${window.innerHeight}`;
     const cpuCores = navigator.hardwareConcurrency
       ? `${navigator.hardwareConcurrency} cores`
       : "Noma'lum";
     const ram = nav.deviceMemory ? `~${nav.deviceMemory} GB RAM` : "Noma'lum";
 
-    let connectionInfo = "Noma'lum";
-    if (nav.connection) {
-      const parts: string[] = [];
-      if (nav.connection.effectiveType) {
-        parts.push(nav.connection.effectiveType.toUpperCase());
-      }
-      if (nav.connection.downlink) {
-        parts.push(`${nav.connection.downlink} Mbps`);
-      }
-      if (nav.connection.rtt) {
-        parts.push(`ping: ${nav.connection.rtt}ms`);
-      }
-      if (parts.length > 0) connectionInfo = parts.join(" / ");
-    }
-
-    const refreshRate = getRefreshRate();
-
-    // Async extraction: Audio, Battery, Refresh Rate
-    Promise.all([
-      getAudioFingerprint(),
-      getBatteryStatus(),
-      refreshRate.promise,
-    ])
-      .then(([audioHash, battery, hz]) => {
+    getAudioFingerprint()
+      .then((audioHash) => {
         if (cancelled) return;
 
-        const rawHardwareString = `${canvasHash}|${audioHash}|${gpu}|${screenRes}|${cpuCores}|${ram}`;
-        const compositeHwHash = cyrb53(rawHardwareString);
-
-        const profile = getOrInitVisitorProfile(compositeHwHash, sourceBadge);
+        const compositeHwHash = cyrb53(
+          `${canvasHash}|${audioHash}|${gpu}|${screenRes}|${cpuCores}|${ram}`
+        );
+        const profile = getOrInitVisitorProfile(compositeHwHash, source);
 
         // --- PASSIVE EVENT GATING (BOT FILTER) ---
         // Wait for the first organic human interaction (touch, scroll, mousemove, keydown)
@@ -151,28 +106,10 @@ export function VisitorTracker(): null {
           sendTelemetry({
             type: "visit",
             vid: profile.vid,
-            hwHash: compositeHwHash,
-            canvasHash,
-            audioHash,
             visitCount: profile.visitCount,
-            isReturning: profile.isReturning,
+            source,
             initialSource: profile.initialSource,
-            path: window.location.pathname + window.location.search,
-            sourceBadge,
-            inApp,
-            refParam,
-            referrer: referrer || "To'g'ridan-to'g'ri / Bo'sh",
-            screen: screenRes,
-            viewport: viewportRes,
-            refreshRate: `${hz}Hz`,
-            colorGamut,
-            battery,
-            gpu,
-            cpu: cpuCores,
-            ram,
-            connection: connectionInfo,
-            timezone,
-            languages,
+            path: window.location.pathname,
           });
         };
 
@@ -245,20 +182,14 @@ export function VisitorTracker(): null {
         }
 
         // --- HIGH INTENT BEHAVIORAL SIGNALS ---
-        const sendEvent = (
-          actionName: string,
-          meta?: Record<string, unknown>
-        ): void => {
+        const sendAction = (action: VisitorAction, detail = ""): void => {
           if (cancelled) return;
           sendTelemetry({
             type: "event",
             vid: profile.vid,
-            hwHash: compositeHwHash,
-            visitCount: profile.visitCount,
-            sourceBadge,
-            action: actionName,
+            action,
+            detail,
             path: window.location.pathname,
-            meta,
           });
         };
 
@@ -266,14 +197,12 @@ export function VisitorTracker(): null {
         const handleCopy = (): void => {
           const selection = window.getSelection()?.toString().trim();
           if (selection) {
-            const preview =
+            sendAction(
+              "copy",
               selection.length > 80
                 ? `${selection.substring(0, 80)}...`
-                : selection;
-            sendEvent("📋 Tashrifchi matndan nusxa oldi (Copy)", {
-              copiedText: preview,
-              length: selection.length,
-            });
+                : selection
+            );
           }
         };
         document.addEventListener("copy", handleCopy);
@@ -286,88 +215,42 @@ export function VisitorTracker(): null {
 
           const href = target.getAttribute("href") || "";
           const text = target.textContent?.trim() || "";
+          const demo = projects.find((project) => project.liveUrl === href);
 
           if (
             href.includes(".pdf") ||
             href.includes("Resume") ||
             text.toLowerCase().includes("resume")
           ) {
-            sendEvent("📄 Rezyumeni (PDF) ko'rishga kirdi / yukladi", { href });
+            sendAction("resume");
           } else if (href.includes("linkedin.com")) {
-            sendEvent("💼 LinkedIn profilingiz havolasini ochdi", { href });
+            sendAction("linkedin");
           } else if (href.includes("github.com")) {
-            sendEvent("🐙 GitHub profilingiz havolasini ochdi", { href });
-          } else if (projects.some((project) => project.liveUrl === href)) {
-            sendEvent(`🚀 Loyiha demo havolasini ochdi: ${text || href}`, {
-              href,
-            });
+            sendAction("github", href);
+          } else if (demo) {
+            sendAction("demo", demo.name);
           }
         };
         document.addEventListener("click", handleClick, { passive: true });
 
         // 3. Active Dwell Time (Only count when document is visible)
         let activeSeconds = 0;
-        let sent30s = false;
-        let sent60s = false;
-
         dwellIntervalId = setInterval(() => {
-          if (cancelled) return;
-          if (document.visibilityState === "visible") {
-            activeSeconds += 1;
+          if (cancelled || document.visibilityState !== "visible") return;
+          activeSeconds += 1;
+          if (activeSeconds < 60) return;
 
-            if (activeSeconds === 30 && !sent30s) {
-              sent30s = true;
-              sendEvent("⏱ 30 soniya faol o'qish (Qiziqish boshlandi)", {
-                activeDwellTime: "30 soniya",
-              });
-            } else if (activeSeconds === 60 && !sent60s) {
-              sent60s = true;
-              sendEvent("🔥 1 daqiqa chuqur o'qish (Yuqori qiziqish!)", {
-                activeDwellTime: "60+ soniya",
-              });
-              if (dwellIntervalId !== null) {
-                clearInterval(dwellIntervalId);
-                dwellIntervalId = null;
-              }
-            }
+          sendAction("minute");
+          if (dwellIntervalId !== null) {
+            clearInterval(dwellIntervalId);
+            dwellIntervalId = null;
           }
         }, 1000);
-
-        // 4. Scroll Depth (50% and 90% read thresholds)
-        let sent50 = false;
-        let sent90 = false;
-        let scrollActive = true;
-        const onScroll = (): void => {
-          const scrollTop =
-            window.scrollY || document.documentElement.scrollTop;
-          const docHeight =
-            document.documentElement.scrollHeight - window.innerHeight;
-          if (docHeight <= 0) return;
-          const scrollPercent = (scrollTop / docHeight) * 100;
-
-          if (scrollPercent >= 50 && !sent50) {
-            sent50 = true;
-            sendEvent("👀 Sahifani 50% ko'rib chiqdi", { depth: "50%" });
-          }
-          if (scrollPercent >= 90 && !sent90) {
-            sent90 = true;
-            sendEvent("🌟 Barcha loyihalarni oxirigacha ko'rdi (90%+ Scroll)", {
-              depth: "90%",
-            });
-            window.removeEventListener("scroll", onScroll);
-            scrollActive = false;
-          }
-        };
-        window.addEventListener("scroll", onScroll, { passive: true });
 
         cleanupListeners = () => {
           clearGate();
           document.removeEventListener("copy", handleCopy);
           document.removeEventListener("click", handleClick);
-          if (scrollActive) {
-            window.removeEventListener("scroll", onScroll);
-            scrollActive = false;
-          }
         };
       })
       .catch(() => {
@@ -376,7 +259,6 @@ export function VisitorTracker(): null {
 
     return () => {
       cancelled = true;
-      refreshRate.cancel();
       if (botTimerId !== null) {
         clearTimeout(botTimerId);
         botTimerId = null;

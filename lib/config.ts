@@ -10,6 +10,4 @@ export const SITE_URL =
     ? rawSiteUrl.replace(/\/+$/, "")
     : "https://thefarrukhdev.vercel.app";
 
-export const LOCALE = "uz-UZ";
-export const TIMEZONE = "Asia/Tashkent";
 export const TELEGRAM_MAX_LENGTH = 4096;

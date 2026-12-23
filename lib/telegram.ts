@@ -11,15 +11,6 @@ export type TelegramResult = {
   error?: string;
 };
 
-export function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
 function adjustCutIndex(text: string, limit: number): number {
   let cut = Math.min(text.length, Math.max(0, limit));
   if (cut === 0) return 0;
