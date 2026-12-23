@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { detectSource } from "../components/analytics/visitor-fingerprint.ts";
+import { detectSource as detect } from "../components/analytics/visitor-fingerprint.ts";
+
+const detectSource = (...args) => detect(...args).source;
 
 const PAGE = "https://example.dev/";
 
@@ -35,4 +37,12 @@ test("falls back to the in-app browser, then to a direct visit", () => {
   );
   assert.equal(detectSource(PAGE, "", "Mozilla/5.0"), "To'g'ridan-to'g'ri");
   assert.equal(detectSource(PAGE, `${PAGE}about`, ""), "To'g'ridan-to'g'ri");
+});
+
+test("keeps the tag and in-app browser next to the source", () => {
+  assert.deepEqual(detect(`${PAGE}?ref=hh`, "", "… Telegram-Android"), {
+    source: "HeadHunter",
+    inApp: "Telegram ilovasi",
+    refTag: "hh",
+  });
 });

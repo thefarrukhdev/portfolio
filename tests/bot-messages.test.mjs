@@ -12,34 +12,101 @@ import {
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
-const visit = {
+const visitor = {
   visitorId: "1icc3ee",
+  hardwareId: "1icc3eeb1kd",
   visitCount: 1,
   source: "LinkedIn",
-  initialSource: "LinkedIn",
-  location: "Tashkent, Uzbekistan",
-  isp: "Uztelecom",
-  organization: "Uztelecom",
-  isProxy: false,
-  device: "iPhone, Safari",
+  location: "Tashkent, TK, Uzbekistan",
   path: "/",
+  ip: "203.0.113.7",
+  time: "23/12/2026, 15:23:50",
 };
 
-test("a first visit lists only what is worth reading", () => {
+const visit = {
+  ...visitor,
+  initialSource: "LinkedIn",
+  referrer: "https://www.linkedin.com/",
+  refTag: "resume",
+  inApp: "LinkedIn ilovasi",
+  isp: "Uztelecom",
+  organization: "Uztelecom",
+  isMobileNetwork: true,
+  isProxy: false,
+  mapUrl: "https://maps.google.com/?q=41.26,69.21",
+  connection: "4G / 1.45 Mbps",
+  timezone: "Asia/Tashkent",
+  device: "iPhone, Safari (mobil)",
+  gpu: "Apple GPU",
+  cpu: "6 cores",
+  ram: "~8 GB RAM",
+  screen: "390x844 (@3x)",
+  viewport: "390x663",
+  refreshRate: "120Hz",
+  colorGamut: "Display P3",
+  battery: "29%, batareyada",
+  languages: "uz-UZ, en",
+};
+
+const fold = (text) =>
+  /<blockquote expandable>([\s\S]*)<\/blockquote>/.exec(text)?.[1] ?? "";
+
+test("the essentials are on top and every collected value is delivered", () => {
+  const text = visitMessage(visit);
+  const top = text.slice(0, text.indexOf("<blockquote"));
+
   assert.equal(
-    visitMessage(visit),
+    top,
     [
       "<b>Yangi tashrif</b>",
       "",
       "Manba: LinkedIn",
-      "Joylashuv: Tashkent, Uzbekistan",
+      "Joylashuv: Tashkent, TK, Uzbekistan",
       "Provayder: Uztelecom",
-      "Qurilma: iPhone, Safari",
+      "Qurilma: iPhone, Safari (mobil)",
       "Sahifa: /",
       "",
-      "ID: <code>1icc3ee</code>",
     ].join("\n")
   );
+  for (const value of [
+    "mobil internet",
+    "VPN: yo'q",
+    visit.ip,
+    visit.connection,
+    visit.timezone,
+    "Xaritada",
+    visit.gpu,
+    visit.cpu,
+    visit.ram,
+    visit.screen,
+    visit.viewport,
+    visit.refreshRate,
+    visit.colorGamut,
+    visit.battery,
+    visit.languages,
+    visit.referrer,
+    visit.refTag,
+    visit.inApp,
+    visit.hardwareId,
+    visit.time,
+  ]) {
+    assert.ok(fold(text).includes(value), value);
+  }
+  assert.match(text, /<\/blockquote>\nID: <code>1icc3ee<\/code>$/);
+  assert.doesNotMatch(text, EMOJI);
+});
+
+test("unknown values leave no lines behind", () => {
+  const text = visitMessage({
+    ...visit,
+    cpu: "Noma'lum",
+    battery: "",
+    isMobileNetwork: undefined,
+    isProxy: undefined,
+    mapUrl: "",
+  });
+
+  assert.doesNotMatch(text, /Protsessor|Batareya|Aloqa:|VPN|Xaritada/);
 });
 
 test("a return visit says how often, the first source and a VPN", () => {
@@ -57,19 +124,12 @@ test("a return visit says how often, the first source and a VPN", () => {
   assert.match(text, /VPN yoki server/);
 });
 
-test("every action renders a label, and only known actions are accepted", () => {
+test("every action renders, and only known actions are accepted", () => {
   for (const [action, label] of Object.entries(VISITOR_ACTIONS)) {
-    const text = actionMessage({
-      action,
-      detail: "",
-      visitorId: "a1",
-      location: "Tashkent",
-      path: "/about",
-    });
-    assert.equal(
-      text,
-      `<b>${label}</b>\nTashkent · /about · ID <code>a1</code>`
-    );
+    const text = actionMessage({ ...visitor, action, detail: "" });
+    assert.ok(text.startsWith(`<b>${label}</b>\n\nManba: LinkedIn\n`), action);
+    assert.ok(fold(text).includes(visitor.ip));
+    assert.ok(fold(text).includes(visitor.hardwareId));
     assert.doesNotMatch(text, EMOJI);
   }
 
@@ -80,16 +140,15 @@ test("every action renders a label, and only known actions are accepted", () => 
 
 test("visitor text cannot inject markup", () => {
   const text = actionMessage({
+    ...visitor,
     action: "copy",
-    detail: '<a href="x">&',
-    visitorId: "a1",
+    detail: '<a href="x">&</blockquote>',
     location: "<b>",
-    path: "/",
   });
 
-  assert.match(text, /«&lt;a href=&quot;x&quot;&gt;&amp;»/);
+  assert.match(text, /&lt;a href=&quot;x&quot;&gt;&amp;&lt;\/blockquote&gt;/);
   assert.doesNotMatch(text, /<a href/);
-  assert.match(text, /&lt;b&gt;/);
+  assert.match(text, /Joylashuv: &lt;b&gt;/);
 });
 
 test("a contact without a name or message leaves no filler lines", () => {
@@ -99,25 +158,27 @@ test("a contact without a name or message leaves no filler lines", () => {
     message: "",
     location: "Noma'lum",
     ip: "203.0.113.7",
+    time: "23/12/2026",
   });
 
-  assert.doesNotMatch(text, /Ism:/);
+  assert.doesNotMatch(text, /Ism:|Joylashuv:/);
   assert.match(text, /faqat email qoldirdi/);
   assert.match(text, /Email: <code>a@b\.co<\/code>/);
+  assert.match(text, /Vaqt: 23\/12\/2026/);
 });
 
 test("describes devices without mistaking iOS for a Mac", () => {
   const cases = {
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1":
-      "iPhone, Safari",
+      "iPhone, Safari (mobil)",
     "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 FxiOS/130.0 Mobile/15E148 Safari/605.1.15":
-      "iPhone, Firefox",
+      "iPhone, Firefox (mobil)",
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15":
-      "Mac, Safari",
+      "Mac, Safari (kompyuter)",
     "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36":
-      "Android, Chrome",
+      "Android, Chrome (mobil)",
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36 Edg/131.0":
-      "Windows, Edge",
+      "Windows, Edge (kompyuter)",
     "": "Noma'lum",
   };
 

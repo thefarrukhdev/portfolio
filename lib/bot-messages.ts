@@ -1,6 +1,9 @@
 /**
  * Text of the Telegram notifications. Free of imports so that it can be tested
  * with plain Node.
+ *
+ * What the reader needs first is on top; the rest sits in an expandable quote,
+ * which Telegram shows folded until tapped.
  */
 
 /** Visitor actions worth a notification of their own. */
@@ -10,7 +13,10 @@ export const VISITOR_ACTIONS = {
   github: "GitHub havolasini bosdi",
   demo: "Loyiha demosini ochdi",
   copy: "Matndan nusxa oldi",
+  halfMinute: "30 soniyadan beri o'qiyapti",
   minute: "1 daqiqadan beri o'qiyapti",
+  scrollHalf: "Sahifaning yarmigacha tushdi",
+  scrollEnd: "Sahifani oxirigacha ko'rdi",
 } as const;
 
 export type VisitorAction = keyof typeof VISITOR_ACTIONS;
@@ -28,7 +34,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#039;");
 }
 
-/** A short "system, browser" label for a user agent string. */
+/** A short "system, browser (kind)" label for a user agent string. */
 export function describeDevice(userAgent: string): string {
   // Order matters: iOS agents also say "Mac OS X", Android ones say "Linux".
   const system = [
@@ -52,27 +58,77 @@ export function describeDevice(userAgent: string): string {
     .map((rules) => rules.find(([pattern]) => pattern.test(userAgent))?.[1])
     .filter(Boolean)
     .join(", ");
-  return label || "Noma'lum";
+  if (!label) return "Noma'lum";
+
+  const mobile = /mobile|iphone|android|ipad/i.test(userAgent);
+  return `${label} (${mobile ? "mobil" : "kompyuter"})`;
 }
 
+type Line = string | null;
+
 /** Joins the lines that apply; `null` marks one that does not. */
-function compose(lines: ReadonlyArray<string | null>): string {
+function compose(lines: readonly Line[]): string {
   return lines.filter((line) => line !== null).join("\n");
 }
 
-export interface VisitDetails {
+/** A "Label: value" line, left out when there is nothing to say. */
+function field(label: string, value: string): Line {
+  return value && value !== "Noma'lum"
+    ? `${label}: ${escapeHtml(value)}`
+    : null;
+}
+
+/** The folded part of a message: titled groups, empty ones dropped. */
+function fold(groups: ReadonlyArray<readonly [string, readonly Line[]]>): Line {
+  const body = groups
+    .map(([title, lines]) => {
+      const text = compose(lines);
+      if (!text) return "";
+      return title ? `<b>${title}</b>\n${text}` : text;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+  return body ? `<blockquote expandable>${body}</blockquote>` : null;
+}
+
+/** What every notification about a visitor knows. */
+export interface VisitorContext {
   visitorId: string;
+  /** Signature of the hardware; survives cleared storage. */
+  hardwareId: string;
   visitCount: number;
   source: string;
+  location: string;
+  path: string;
+  ip: string;
+  time: string;
+}
+
+export interface VisitDetails extends VisitorContext {
   /** Where the visitor came from the first time; empty when unknown. */
   initialSource: string;
-  location: string;
+  referrer: string;
+  refTag: string;
+  inApp: string;
   isp: string;
   organization: string;
+  /** `undefined` when the address could not be looked up. */
+  isMobileNetwork: boolean | undefined;
   /** Behind a VPN, a proxy or a hosting provider's network. */
-  isProxy: boolean;
+  isProxy: boolean | undefined;
+  mapUrl: string;
+  connection: string;
+  timezone: string;
   device: string;
-  path: string;
+  gpu: string;
+  cpu: string;
+  ram: string;
+  screen: string;
+  viewport: string;
+  refreshRate: string;
+  colorGamut: string;
+  battery: string;
+  languages: string;
 }
 
 export function visitMessage(visit: VisitDetails): string {
@@ -89,39 +145,85 @@ export function visitMessage(visit: VisitDetails): string {
       ? `<b>Qayta tashrif (${visit.visitCount}-marta)</b>`
       : `<b>Yangi tashrif</b>`,
     "",
-    `Manba: ${escapeHtml(visit.source)}`,
-    returning && visit.initialSource && visit.initialSource !== visit.source
-      ? `Birinchi marta: ${escapeHtml(visit.initialSource)}`
+    field("Manba", visit.source),
+    returning && visit.initialSource !== visit.source
+      ? field("Birinchi marta", visit.initialSource)
       : null,
-    `Joylashuv: ${escapeHtml(visit.location)}`,
-    provider ? `Provayder: ${escapeHtml(provider)}` : null,
+    field("Joylashuv", visit.location),
+    field("Provayder", provider),
     visit.isProxy ? "VPN yoki server orqali kirgan" : null,
-    `Qurilma: ${escapeHtml(visit.device)}`,
-    `Sahifa: ${escapeHtml(visit.path)}`,
-    "",
+    field("Qurilma", visit.device),
+    field("Sahifa", visit.path),
+    fold([
+      [
+        "Tarmoq",
+        [
+          visit.isMobileNetwork === undefined
+            ? null
+            : `Aloqa: ${visit.isMobileNetwork ? "mobil internet" : "Wi-Fi yoki simli"}`,
+          visit.isProxy === false ? "VPN: yo'q" : null,
+          field("IP", visit.ip),
+          field("Tezlik", visit.connection),
+          field("Vaqt mintaqasi", visit.timezone),
+          visit.mapUrl
+            ? `<a href="${escapeHtml(visit.mapUrl)}">Xaritada ko'rish</a>`
+            : null,
+        ],
+      ],
+      [
+        "Qurilma",
+        [
+          field("Videokarta", visit.gpu),
+          field("Protsessor", visit.cpu),
+          field("Xotira", visit.ram),
+          field("Ekran", visit.screen),
+          field("Oyna", visit.viewport),
+          field("Chastota", visit.refreshRate),
+          field("Rang", visit.colorGamut),
+          field("Batareya", visit.battery),
+          field("Tillar", visit.languages),
+        ],
+      ],
+      [
+        "Qo'shimcha",
+        [
+          field("Referrer", visit.referrer),
+          field("Havola belgisi", visit.refTag),
+          field("Ilova", visit.inApp),
+          field("Apparat kodi", visit.hardwareId),
+          field("Vaqt", visit.time),
+        ],
+      ],
+    ]),
     `ID: <code>${escapeHtml(visit.visitorId)}</code>`,
   ]);
 }
 
-export interface ActionDetails {
+export interface ActionDetails extends VisitorContext {
   action: VisitorAction;
-  /** Copied text, project name or link; empty when there is nothing to add. */
+  /** Copied text or link; empty when there is nothing to add. */
   detail: string;
-  visitorId: string;
-  location: string;
-  path: string;
 }
 
 export function actionMessage(event: ActionDetails): string {
-  const detail =
-    event.action === "copy" && event.detail
-      ? `«${event.detail}»`
-      : event.detail;
-
   return compose([
     `<b>${VISITOR_ACTIONS[event.action]}</b>`,
-    detail ? escapeHtml(detail) : null,
-    `${escapeHtml(event.location)} · ${escapeHtml(event.path)} · ID <code>${escapeHtml(event.visitorId)}</code>`,
+    event.detail ? escapeHtml(event.detail) : null,
+    "",
+    field("Manba", event.source),
+    field("Joylashuv", event.location),
+    field("Sahifa", event.path),
+    fold([
+      [
+        "",
+        [
+          field("IP", event.ip),
+          field("Apparat kodi", event.hardwareId),
+          field("Vaqt", event.time),
+        ],
+      ],
+    ]),
+    `ID: <code>${escapeHtml(event.visitorId)}</code> (${event.visitCount}-tashrif)`,
   ]);
 }
 
@@ -131,6 +233,7 @@ export interface ContactDetails {
   message: string;
   location: string;
   ip: string;
+  time: string;
 }
 
 export function contactMessage(contact: ContactDetails): string {
@@ -138,14 +241,15 @@ export function contactMessage(contact: ContactDetails): string {
   return compose([
     "📩 <b>Yangi xabar</b>",
     "",
-    contact.name ? `Ism: ${escapeHtml(contact.name)}` : null,
+    field("Ism", contact.name),
     `Email: <code>${escapeHtml(contact.email)}</code>`,
     "",
     contact.message
       ? escapeHtml(contact.message)
       : "<i>Xabar yozilmagan, faqat email qoldirdi.</i>",
     "",
-    `Joylashuv: ${escapeHtml(contact.location)}`,
+    field("Joylashuv", contact.location),
     `IP: <code>${escapeHtml(contact.ip)}</code>`,
+    field("Vaqt", contact.time),
   ]);
 }

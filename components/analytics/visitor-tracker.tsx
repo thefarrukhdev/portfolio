@@ -9,9 +9,11 @@ import {
   cyrb53,
   detectSource,
   getAudioFingerprint,
+  getBatteryStatus,
   getCanvasFingerprint,
   getGpuRenderer,
   getOrInitVisitorProfile,
+  getRefreshRate,
 } from "./visitor-fingerprint";
 
 /**
@@ -64,30 +66,70 @@ export function VisitorTracker(): null {
     let dwellIntervalId: ReturnType<typeof setInterval> | null = null;
     let cleanupListeners: (() => void) | null = null;
 
-    const nav = navigator as Navigator & { deviceMemory?: number };
-    const source = detectSource(
-      window.location.href,
-      document.referrer,
-      navigator.userAgent
-    );
+    const nav = navigator as Navigator & {
+      deviceMemory?: number;
+      connection?: {
+        effectiveType?: string;
+        downlink?: number;
+        rtt?: number;
+      };
+    };
 
-    // Inputs of the hardware signature behind the visitor ID. Changing their
-    // format changes the ID of a visitor whose storage was cleared.
+    const urlStr = window.location.href;
+    const referrer = document.referrer || "";
+    const ua = navigator.userAgent;
+
+    const { source, inApp, refTag } = detectSource(urlStr, referrer, ua);
+
+    // Initial passive extraction
     const canvasHash = getCanvasFingerprint();
     const gpu = getGpuRenderer();
+    const colorGamut = window.matchMedia("(color-gamut: p3)").matches
+      ? "Display P3"
+      : "sRGB";
+
+    const timezone =
+      Intl.DateTimeFormat().resolvedOptions().timeZone || "Noma'lum";
+    const languages = navigator.languages
+      ? Array.from(navigator.languages).join(", ")
+      : navigator.language || "en";
+
     const screenRes = `${window.screen.width}x${window.screen.height} (@${window.devicePixelRatio || 1}x)`;
+    const viewportRes = `${window.innerWidth}x${window.innerHeight}`;
     const cpuCores = navigator.hardwareConcurrency
       ? `${navigator.hardwareConcurrency} cores`
       : "Noma'lum";
     const ram = nav.deviceMemory ? `~${nav.deviceMemory} GB RAM` : "Noma'lum";
 
-    getAudioFingerprint()
-      .then((audioHash) => {
+    let connectionInfo = "Noma'lum";
+    if (nav.connection) {
+      const parts: string[] = [];
+      if (nav.connection.effectiveType) {
+        parts.push(nav.connection.effectiveType.toUpperCase());
+      }
+      if (nav.connection.downlink) {
+        parts.push(`${nav.connection.downlink} Mbps`);
+      }
+      if (nav.connection.rtt) {
+        parts.push(`ping: ${nav.connection.rtt}ms`);
+      }
+      if (parts.length > 0) connectionInfo = parts.join(" / ");
+    }
+
+    const refreshRate = getRefreshRate();
+
+    // Async extraction: Audio, Battery, Refresh Rate
+    Promise.all([
+      getAudioFingerprint(),
+      getBatteryStatus(),
+      refreshRate.promise,
+    ])
+      .then(([audioHash, battery, hz]) => {
         if (cancelled) return;
 
-        const compositeHwHash = cyrb53(
-          `${canvasHash}|${audioHash}|${gpu}|${screenRes}|${cpuCores}|${ram}`
-        );
+        const rawHardwareString = `${canvasHash}|${audioHash}|${gpu}|${screenRes}|${cpuCores}|${ram}`;
+        const compositeHwHash = cyrb53(rawHardwareString);
+
         const profile = getOrInitVisitorProfile(compositeHwHash, source);
 
         // --- PASSIVE EVENT GATING (BOT FILTER) ---
@@ -106,10 +148,25 @@ export function VisitorTracker(): null {
           sendTelemetry({
             type: "visit",
             vid: profile.vid,
+            hwHash: compositeHwHash,
             visitCount: profile.visitCount,
-            source,
             initialSource: profile.initialSource,
-            path: window.location.pathname,
+            path: window.location.pathname + window.location.search,
+            source,
+            inApp,
+            refTag,
+            referrer,
+            screen: screenRes,
+            viewport: viewportRes,
+            refreshRate: `${hz}Hz`,
+            colorGamut,
+            battery,
+            gpu,
+            cpu: cpuCores,
+            ram,
+            connection: connectionInfo,
+            timezone,
+            languages,
           });
         };
 
@@ -187,6 +244,9 @@ export function VisitorTracker(): null {
           sendTelemetry({
             type: "event",
             vid: profile.vid,
+            hwHash: compositeHwHash,
+            visitCount: profile.visitCount,
+            source,
             action,
             detail,
             path: window.location.pathname,
@@ -197,12 +257,11 @@ export function VisitorTracker(): null {
         const handleCopy = (): void => {
           const selection = window.getSelection()?.toString().trim();
           if (selection) {
-            sendAction(
-              "copy",
+            const preview =
               selection.length > 80
                 ? `${selection.substring(0, 80)}...`
-                : selection
-            );
+                : selection;
+            sendAction("copy", `«${preview}» (${selection.length} belgi)`);
           }
         };
         document.addEventListener("copy", handleCopy);
@@ -222,35 +281,74 @@ export function VisitorTracker(): null {
             href.includes("Resume") ||
             text.toLowerCase().includes("resume")
           ) {
-            sendAction("resume");
+            sendAction("resume", href);
           } else if (href.includes("linkedin.com")) {
-            sendAction("linkedin");
+            sendAction("linkedin", href);
           } else if (href.includes("github.com")) {
             sendAction("github", href);
           } else if (demo) {
-            sendAction("demo", demo.name);
+            sendAction("demo", `${demo.name}: ${href}`);
           }
         };
         document.addEventListener("click", handleClick, { passive: true });
 
         // 3. Active Dwell Time (Only count when document is visible)
         let activeSeconds = 0;
-        dwellIntervalId = setInterval(() => {
-          if (cancelled || document.visibilityState !== "visible") return;
-          activeSeconds += 1;
-          if (activeSeconds < 60) return;
+        let sent30s = false;
+        let sent60s = false;
 
-          sendAction("minute");
-          if (dwellIntervalId !== null) {
-            clearInterval(dwellIntervalId);
-            dwellIntervalId = null;
+        dwellIntervalId = setInterval(() => {
+          if (cancelled) return;
+          if (document.visibilityState === "visible") {
+            activeSeconds += 1;
+
+            if (activeSeconds === 30 && !sent30s) {
+              sent30s = true;
+              sendAction("halfMinute");
+            } else if (activeSeconds === 60 && !sent60s) {
+              sent60s = true;
+              sendAction("minute");
+              if (dwellIntervalId !== null) {
+                clearInterval(dwellIntervalId);
+                dwellIntervalId = null;
+              }
+            }
           }
         }, 1000);
+
+        // 4. Scroll Depth (50% and 90% read thresholds)
+        let sent50 = false;
+        let sent90 = false;
+        let scrollActive = true;
+        const onScroll = (): void => {
+          const scrollTop =
+            window.scrollY || document.documentElement.scrollTop;
+          const docHeight =
+            document.documentElement.scrollHeight - window.innerHeight;
+          if (docHeight <= 0) return;
+          const scrollPercent = (scrollTop / docHeight) * 100;
+
+          if (scrollPercent >= 50 && !sent50) {
+            sent50 = true;
+            sendAction("scrollHalf");
+          }
+          if (scrollPercent >= 90 && !sent90) {
+            sent90 = true;
+            sendAction("scrollEnd");
+            window.removeEventListener("scroll", onScroll);
+            scrollActive = false;
+          }
+        };
+        window.addEventListener("scroll", onScroll, { passive: true });
 
         cleanupListeners = () => {
           clearGate();
           document.removeEventListener("copy", handleCopy);
           document.removeEventListener("click", handleClick);
+          if (scrollActive) {
+            window.removeEventListener("scroll", onScroll);
+            scrollActive = false;
+          }
         };
       })
       .catch(() => {
@@ -259,6 +357,7 @@ export function VisitorTracker(): null {
 
     return () => {
       cancelled = true;
+      refreshRate.cancel();
       if (botTimerId !== null) {
         clearTimeout(botTimerId);
         botTimerId = null;

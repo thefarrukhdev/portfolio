@@ -3,11 +3,23 @@
  * and visitor lifecycle utilities.
  */
 
+export interface TrafficSource {
+  source: string;
+  inApp: string;
+  refTag: string;
+}
+
 export interface VisitorProfile {
   vid: string;
   visitCount: number;
-  /** Source of the first visit; empty for visitors recorded before it was kept. */
+  isReturning: boolean;
+  firstSeen: string;
   initialSource: string;
+}
+
+export interface RefreshRateMeasurement {
+  promise: Promise<number>;
+  cancel: () => void;
 }
 
 // cyrb53 fast 53-bit non-cryptographic hasher
@@ -123,7 +135,72 @@ export function getGpuRenderer(): string {
   }
 }
 
-// 4. Traffic source
+// 4. Display Refresh Rate Estimation (60Hz vs 120Hz ProMotion vs 144Hz)
+export function getRefreshRate(): RefreshRateMeasurement {
+  let rafId = 0;
+  let settled = false;
+  let resolvePromise: ((hz: number) => void) | null = null;
+
+  const finish = (hz: number): void => {
+    if (settled) return;
+    settled = true;
+    resolvePromise?.(hz);
+  };
+
+  const promise = new Promise<number>((resolve) => {
+    resolvePromise = resolve;
+    let frameCount = 0;
+    let startTime = 0;
+
+    const checkFrame = (now: number): void => {
+      if (settled) return;
+      if (frameCount === 0) {
+        startTime = now;
+      }
+      frameCount += 1;
+      if (frameCount < 30) {
+        rafId = requestAnimationFrame(checkFrame);
+      } else {
+        const delta = now - startTime;
+        const fps =
+          delta > 0 ? Math.round(((frameCount - 1) * 1000) / delta) : 60;
+        if (fps >= 135) finish(144);
+        else if (fps >= 110) finish(120);
+        else if (fps >= 80) finish(90);
+        else if (fps >= 55) finish(60);
+        else finish(fps);
+      }
+    };
+
+    rafId = requestAnimationFrame(checkFrame);
+  });
+
+  const cancel = (): void => {
+    cancelAnimationFrame(rafId);
+    finish(60);
+  };
+
+  return { promise, cancel };
+}
+
+// 5. Battery Status (Chromium)
+export async function getBatteryStatus(): Promise<string> {
+  try {
+    const nav = navigator as unknown as {
+      getBattery?: () => Promise<{ level: number; charging: boolean }>;
+    };
+    if (nav.getBattery) {
+      const b = await nav.getBattery();
+      const level = Math.round(b.level * 100);
+      return `${level}%, ${b.charging ? "quvvatlanyapti" : "batareyada"}`;
+    }
+    return "Noma'lum";
+  } catch {
+    return "Noma'lum";
+  }
+}
+
+// 6. Traffic source
 const REF_TAGS: Readonly<Record<string, string>> = {
   tg: "Telegram",
   telegram: "Telegram",
@@ -176,27 +253,27 @@ export function detectSource(
   pageUrl: string,
   referrer: string,
   userAgent: string
-): string {
+): TrafficSource {
   const page = parseUrl(pageUrl);
-  const tag =
+  const refTag =
     ["ref", "utm_source", "source", "s", "to", "utm_campaign"]
       .map((key) => page?.searchParams.get(key))
       .find(Boolean) ?? "";
-  if (tag) {
-    return REF_TAGS[tag.toLowerCase()] ?? `${tag} (havola belgisi)`;
-  }
-
+  const inApp =
+    IN_APP_BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1] ?? "";
   const host = parseUrl(referrer)?.hostname ?? "";
-  const known = REFERRER_HOSTS.find(([pattern]) => pattern.test(host));
-  if (known) return known[1];
 
-  const inApp = IN_APP_BROWSERS.find(([pattern]) => pattern.test(userAgent));
-  if (inApp) return inApp[1];
+  let source = REFERRER_HOSTS.find(([pattern]) => pattern.test(host))?.[1];
+  if (refTag) {
+    source = REF_TAGS[refTag.toLowerCase()] ?? `${refTag} (havola belgisi)`;
+  }
+  source ??=
+    inApp || (host && host !== page?.hostname ? host : "To'g'ridan-to'g'ri");
 
-  return host && host !== page?.hostname ? host : "To'g'ridan-to'g'ri";
+  return { source, inApp, refTag };
 }
 
-// 5. Resilient Visitor Lifecycle & Composite Hardware Signature
+// 7. Resilient Visitor Lifecycle & Composite Hardware Signature
 export function getOrInitVisitorProfile(
   compositeHwHash: string,
   source: string
@@ -206,14 +283,19 @@ export function getOrInitVisitorProfile(
     const countStr = localStorage.getItem("fv_vcount");
     let visitCount = countStr ? parseInt(countStr, 10) : 0;
     if (Number.isNaN(visitCount) || visitCount < 0) visitCount = 0;
-    let initialSource = localStorage.getItem("fv_first_source") ?? "";
+    let firstSeen = localStorage.getItem("fv_first_seen");
+    let initialSource = localStorage.getItem("fv_first_source");
+
+    const nowIso = new Date().toISOString();
 
     if (!vid) {
       vid = `usr_${compositeHwHash.substring(0, 7)}`;
       visitCount = 1;
+      firstSeen = nowIso;
       initialSource = source;
       localStorage.setItem("fv_vid", vid);
-      localStorage.setItem("fv_first_source", source);
+      localStorage.setItem("fv_first_seen", firstSeen);
+      localStorage.setItem("fv_first_source", initialSource);
       localStorage.setItem("fv_vcount", "1");
     } else if (!sessionStorage.getItem("fv_session_active")) {
       visitCount += 1;
@@ -221,12 +303,22 @@ export function getOrInitVisitorProfile(
     }
 
     sessionStorage.setItem("fv_session_active", "1");
+    localStorage.setItem("fv_last_seen", nowIso);
 
-    return { vid, visitCount, initialSource };
+    return {
+      vid,
+      visitCount,
+      isReturning: visitCount > 1,
+      firstSeen: firstSeen || nowIso,
+      // Unknown for visitors recorded before the source was kept.
+      initialSource: initialSource ?? "",
+    };
   } catch {
     return {
       vid: `usr_${compositeHwHash.substring(0, 7)}`,
       visitCount: 1,
+      isReturning: false,
+      firstSeen: new Date().toISOString(),
       initialSource: source,
     };
   }

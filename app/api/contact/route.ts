@@ -4,6 +4,7 @@ import {
   asTrimmedString,
   extractClientIp,
   extractVercelGeo,
+  formatLocalTimestamp,
   isPlainObject,
 } from "@/lib/request-meta";
 import { createRateLimiter } from "@/lib/rate-limit";
@@ -64,6 +65,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       message: asTrimmedString(rawBody.message, MAX_MESSAGE_LENGTH),
       location: [city, country].filter(Boolean).join(", ") || "Noma'lum",
       ip,
+      time: formatLocalTimestamp(),
     });
 
     const total = takeMessageSlot("all");

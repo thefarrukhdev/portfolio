@@ -1,4 +1,5 @@
 import net from "node:net";
+import { LOCALE, TIMEZONE } from "@/lib/config";
 
 export interface VercelGeo {
   country?: string;
@@ -50,6 +51,21 @@ export function extractVercelGeo(req: Request): VercelGeo {
     geo.city = safeDecodeUriComponent(rawCity);
   }
   return geo;
+}
+
+/**
+ * Formats a `Date` using the configured site locale and timezone.
+ */
+export function formatLocalTimestamp(date: Date = new Date()): string {
+  return date.toLocaleString(LOCALE, {
+    timeZone: TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 function isPrivateOrReservedIpv4Octets(
