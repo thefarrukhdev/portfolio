@@ -9,6 +9,7 @@ import {
   isPrivateOrReservedIp,
   safeDecodeUriComponent,
 } from "@/lib/request-meta";
+import { createRateLimiter } from "@/lib/rate-limit";
 import { escapeHtml, sendTelegramNotification } from "@/lib/telegram";
 
 interface DeviceInfo {
@@ -309,8 +310,23 @@ function formatVisitReport(
     .join("\n");
 }
 
+const WINDOW_MS = 10 * 60 * 1000;
+// One visit plus its events is about ten requests.
+const takeVisitorSlot = createRateLimiter({ limit: 30, windowMs: WINDOW_MS });
+const takeTotalSlot = createRateLimiter({ limit: 150, windowMs: WINDOW_MS });
+
+function tooManyRequests(retryAfterSeconds: number): NextResponse {
+  return NextResponse.json(
+    { ok: false },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+  );
+}
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
+    const visitor = takeVisitorSlot(extractClientIp(req));
+    if (!visitor.allowed) return tooManyRequests(visitor.retryAfterSeconds);
+
     const rawBody: unknown = await req.json().catch(() => null);
     if (!isPlainObject(rawBody)) {
       return NextResponse.json(
@@ -318,6 +334,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         { status: 400 }
       );
     }
+
+    // Counted only for requests that go on to ip-api and Telegram, so junk
+    // cannot use up everyone's quota.
+    const total = takeTotalSlot("all");
+    if (!total.allowed) return tooManyRequests(total.retryAfterSeconds);
 
     const payload = parseTrackPayload(rawBody);
     const ip = extractClientIp(req);

@@ -6,6 +6,7 @@ import {
   formatLocalTimestamp,
   isPlainObject,
 } from "@/lib/request-meta";
+import { createRateLimiter } from "@/lib/rate-limit";
 import { escapeHtml, sendTelegramNotification } from "@/lib/telegram";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -13,8 +14,24 @@ const MAX_NAME_LENGTH = 120;
 const MAX_EMAIL_LENGTH = 200;
 const MAX_MESSAGE_LENGTH = 2500;
 
+const WINDOW_MS = 10 * 60 * 1000;
+// Every attempt counts per visitor; only real messages count towards the total,
+// so junk requests cannot use up everyone's quota.
+const takeVisitorSlot = createRateLimiter({ limit: 8, windowMs: WINDOW_MS });
+const takeMessageSlot = createRateLimiter({ limit: 30, windowMs: WINDOW_MS });
+
+function tooManyRequests(retryAfterSeconds: number): NextResponse {
+  return NextResponse.json(
+    { ok: false, error: "Too many messages. Please try again later." },
+    { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } }
+  );
+}
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
+    const visitor = takeVisitorSlot(extractClientIp(req));
+    if (!visitor.allowed) return tooManyRequests(visitor.retryAfterSeconds);
+
     const rawBody: unknown = await req.json().catch(() => null);
     if (!isPlainObject(rawBody)) {
       return NextResponse.json(
@@ -70,6 +87,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       `🌐 <b>IP:</b> <code>${escapeHtml(ip)}</code>`,
       `⏰ <b>Vaqt:</b> ${timeFormatted} (Toshkent vaqti)`,
     ].join("\n");
+
+    const total = takeMessageSlot("all");
+    if (!total.allowed) return tooManyRequests(total.retryAfterSeconds);
 
     const result = await sendTelegramNotification(telegramText);
 

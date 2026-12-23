@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# A global ignore rule for "lib/" would silently drop new source files.
+!/lib/

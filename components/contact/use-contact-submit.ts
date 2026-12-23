@@ -24,6 +24,8 @@ interface ContactApiResponse {
 }
 
 const DEFAULT_ERROR_MESSAGE = "The message was not sent. Please try again.";
+// The firewall answers 429 without a JSON body.
+const RATE_LIMIT_MESSAGE = "Too many messages. Please try again later.";
 
 export function useContactSubmit(): UseContactSubmitReturn {
   const [status, setStatus] = useState<ContactSubmitStatus>("idle");
@@ -81,7 +83,9 @@ export function useContactSubmit(): UseContactSubmitReturn {
           const messageFromServer =
             typeof parsed?.error === "string" && parsed.error.trim().length > 0
               ? parsed.error
-              : DEFAULT_ERROR_MESSAGE;
+              : res.status === 429
+                ? RATE_LIMIT_MESSAGE
+                : DEFAULT_ERROR_MESSAGE;
           throw new Error(messageFromServer);
         }
 
