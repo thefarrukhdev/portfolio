@@ -11,6 +11,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 
@@ -35,6 +36,11 @@ function toggleThemeWithTransition(
   prefersReducedMotion: boolean
 ): void {
   const next = isDark ? "light" : "dark";
+
+  // The other theme's elements become displayed now; they must not animate in.
+  document.querySelectorAll<HTMLElement>("[data-enter]").forEach((element) => {
+    element.dataset.entered = "";
+  });
 
   const supportsViewTransitions =
     typeof document !== "undefined" &&
@@ -222,11 +228,10 @@ function LightHeader({
   };
 
   return (
-    <motion.header
-      initial={prefersReducedMotion ? false : { opacity: 0, y: -8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={
-        prefersReducedMotion ? { duration: 0 } : { duration: 0.4, ease: EASE }
+    <header
+      data-enter="fade"
+      style={
+        { "--enter-duration": "0.4s", "--enter-y": "-8px" } as CSSProperties
       }
       className={`fixed top-0 left-0 z-50 block w-full transition-[background-color,box-shadow] duration-300 dark:hidden ${
         isScrolled || mobileMenuOpen
@@ -324,7 +329,7 @@ function LightHeader({
           </motion.nav>
         ) : null}
       </AnimatePresence>
-    </motion.header>
+    </header>
   );
 }
 

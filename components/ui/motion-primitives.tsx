@@ -1,11 +1,40 @@
 "use client";
 
-import { motion } from "motion/react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 
-import { EASE, useReducedMotion } from "@/lib/motion";
+/*
+ * Entrance animations are CSS (see `[data-enter]` in globals.css), so the
+ * server-rendered page is readable without waiting for JavaScript.
+ */
 
-const IN_VIEW_VIEWPORT = { once: true, amount: 0.08 } as const;
+/**
+ * Holds back an element that is still below the screen and lets it animate in on
+ * arrival. Returns the cleanup, if it had to hold anything.
+ */
+function revealOnScroll(element: HTMLElement): (() => void) | undefined {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // Anything already on screen has been seen: hiding it now would be a blink.
+  if (element.getBoundingClientRect().top < window.innerHeight) return;
+
+  const release = (): void => {
+    delete element.dataset.waiting;
+  };
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting) return;
+      release();
+      observer.disconnect();
+    },
+    { threshold: 0.08 }
+  );
+  element.dataset.waiting = "";
+  observer.observe(element);
+
+  return () => {
+    observer.disconnect();
+    release();
+  };
+}
 
 export function FadeIn({
   children,
@@ -22,36 +51,23 @@ export function FadeIn({
   inView?: boolean;
   className?: string;
 }): ReactNode {
-  const reducedMotion = useReducedMotion();
-  const initialState = reducedMotion ? { opacity: 0 } : { opacity: 0, y };
-  const targetState = { opacity: 1, y: 0 };
-  const transition = reducedMotion
-    ? { duration: 0.01 }
-    : { duration, delay, ease: EASE };
+  const ref = useRef<HTMLDivElement>(null);
 
-  if (inView) {
-    return (
-      <motion.div
-        initial={initialState}
-        whileInView={targetState}
-        viewport={IN_VIEW_VIEWPORT}
-        transition={transition}
-        className={className}
-      >
-        {children}
-      </motion.div>
-    );
-  }
+  useEffect(() => {
+    if (!inView || !ref.current) return;
+    return revealOnScroll(ref.current);
+  }, [inView]);
+
+  const style = {
+    "--enter-delay": `${delay}s`,
+    "--enter-duration": `${duration}s`,
+    "--enter-y": `${y}px`,
+  } as CSSProperties;
 
   return (
-    <motion.div
-      initial={initialState}
-      animate={targetState}
-      transition={transition}
-      className={className}
-    >
+    <div ref={ref} data-enter="fade" className={className} style={style}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -66,23 +82,14 @@ export function ScaleUnblur({
   duration?: number;
   className?: string;
 }): ReactNode {
-  const reducedMotion = useReducedMotion();
+  const style = {
+    "--enter-delay": `${delay}s`,
+    "--enter-duration": `${duration}s`,
+  } as CSSProperties;
 
   return (
-    <motion.div
-      initial={
-        reducedMotion
-          ? { opacity: 0 }
-          : { opacity: 0, scale: 0.7, filter: "blur(20px)" }
-      }
-      animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-      transition={
-        reducedMotion ? { duration: 0.01 } : { duration, delay, ease: EASE }
-      }
-      style={{ transformOrigin: "center" }}
-      className={className}
-    >
+    <div data-enter="unblur" className={className} style={style}>
       {children}
-    </motion.div>
+    </div>
   );
 }

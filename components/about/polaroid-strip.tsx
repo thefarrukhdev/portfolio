@@ -3,10 +3,15 @@
 import { motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, type PointerEvent, type ReactNode } from "react";
+import {
+  useRef,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 
 import { projects, type Project } from "@/lib/content";
-import { EASE, useReducedMotion } from "@/lib/motion";
+import { useReducedMotion } from "@/lib/motion";
 
 const ROTATIONS = [-5, 3, -3, 5] as const;
 const MAX_OFFSET = 18;
@@ -46,13 +51,13 @@ function PolaroidCard({
   };
 
   return (
-    <motion.div
-      initial={reducedMotion ? false : { opacity: 0, y: -60 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={
-        reducedMotion
-          ? { duration: 0.01 }
-          : { duration: 0.8, delay: 0.05 + index * 0.08, ease: EASE }
+    <div
+      data-enter="fade"
+      style={
+        {
+          "--enter-delay": `${0.05 + index * 0.08}s`,
+          "--enter-y": "-60px",
+        } as CSSProperties
       }
       className="w-[calc(50%-0.5rem)] max-w-[15rem] md:w-[15rem]"
     >
@@ -81,7 +86,7 @@ function PolaroidCard({
           </span>
         </Link>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }
 
